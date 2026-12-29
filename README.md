@@ -2,7 +2,29 @@
 
 A 2D real-time autonomous kingdom simulator for the browser. **You govern. The kingdom runs itself.**
 
-Citizens find jobs, eat, sleep, form families, build homes and civic structures, craft tools, trade, and defend the realm on their own. You guide the kingdom through decrees, laws, taxes, council appointments, diplomacy, and succession.
+**[▶ Play Live on GitHub Pages](https://yowlo003.github.io/king-simulator/)**
+
+<p align="center">
+  <img src="docs/media/gameplay.gif" alt="King Simulator autonomous gameplay preview" width="860" />
+</p>
+
+Citizens find jobs, eat, sleep, form families, build homes and civic structures, plant trees, craft tools, trade, and defend the realm on their own. You guide the kingdom through decrees, laws, taxes, council appointments, diplomacy, and succession.
+
+---
+
+## Screenshots
+
+| Start Menu | Stats Dashboard |
+| :---: | :---: |
+| ![Start Menu](docs/media/start-menu.png) | ![Kingdom Dashboard with population, food, treasury, and happiness charts](docs/media/dashboard.png) |
+| **Realm, Army & Training** | **Royal Council & Succession** |
+| ![Realm tab with army training, forester lodge, and treaties](docs/media/realm-army.png) | ![Royal Council, laws, monarch, and succession](docs/media/royal-council.png) |
+
+<p align="center">
+  <img src="docs/media/citizen-inspector.png" alt="Citizen inspector showing needs, relationships, and happiness breakdown" width="720" />
+  <br />
+  <sub>Inspect any citizen to see their needs, relationships, decision reasons, and full happiness breakdown.</sub>
+</p>
 
 ---
 
@@ -10,8 +32,9 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 
 ### Autonomous Simulation
 - **Utility AI citizens** with hunger, energy, health, happiness, relationships, skills, education, and traceable decision reasons.
-- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forager`, and `soldier` with population-scaled slots and nearest-node work selection.
-- **Autonomous construction & upgrades**: houses, warehouse, school, guardpost, market, workshop, well, granary, jail, barracks, `training_ground`, placed `farm` (near fertile land), and placed `mine` (near stone, unlimited stone source). Connecting dirt roads boost walking speed by 30%, and key buildings upgrade to Lv.2.
+- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `quarrier`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forester`, `mason`, `forager`, and `soldier` with population-scaled slots and nearest-node work selection.
+- **Dynamic gathering & forestry**: lumberjacks dynamically claim any reachable forest tree, miners dynamically claim any reachable stone outcrop, and `forester` workers replant stumps and plant new saplings around the `forester_lodge` (Banished-style).
+- **Autonomous construction & upgrades**: houses, warehouse, school, guardpost, market, workshop, well, granary, jail, barracks, `training_ground`, `forester_lodge`, `mason`, placed `farm` (near fertile land), and placed `mine` (near stone, unlimited stone source). Connecting dirt roads boost walking speed by 30%, and key buildings upgrade to Lv.2.
 - **Conservation-safe economy**: coin and good conservation across wallets, market pricing, household pantries, wages, taxes, savings levy, building upkeep, and a treasury income/expense ledger.
 - **Seasons, weather & disasters**: Spring/Summer/Autumn/Winter, rain, storm, drought, snow, and fire/flood/disease disasters with warnings and paid preparation.
 - **Dynasty, military & diplomacy**: royal succession (`eldest`, `appointed`, `council`), legitimacy, gradual army recruitment with `0–100%` soldier training at the `training_ground`, army posture/morale/gear, named Generals, and neighboring kingdoms with temperaments, distrust, treaties, trade, and war.
@@ -23,7 +46,7 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 - **Royal Council**: appoint or replace the Governor, Treasurer, and General with visible skill ranges, honesty, and flaws, plus treasurer `Audit`.
 - **Laws & decrees**: income tax, food tax, rationing, curfew, child schooling, theft penalties, housing/food decrees with priority and escrow budgets.
 - **Map & controls**: interactive minimap, toast notifications, dismissible alerts, citizen/building/node inspection, procedural medieval music & SFX, and responsive mobile/touch layout.
-- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v8** with automatic migration from v1–v7 saves.
+- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v11** with automatic migration from v1–v10 saves.
 
 ---
 
@@ -46,7 +69,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (typically `http://localhost:5173`).
+Open the local URL printed by Vite (typically `http://localhost:5173/king-simulator/`).
 
 ### Build for Production
 ```bash
@@ -90,7 +113,7 @@ src/
   persist/    IndexedDB save/load storage
   shared/     Shared types and happiness factor helpers
 tests/        Unit, determinism, conservation, migration, and long-run tests
-docs/         Design documents, as-built notes, and post-MVP roadmap
+docs/         Design documents, as-built notes, media, and post-MVP roadmap
 public/assets/ Optional drop-in PNG sprites and OGG audio overrides
 ```
 
@@ -106,6 +129,7 @@ The game runs completely out of the box using built-in pixel art and procedural 
 
 - [docs/AS-BUILT.md](docs/AS-BUILT.md) — Current implemented behavior, save version, and asset paths (source of truth).
 - [docs/39-next-features-plan.md](docs/39-next-features-plan.md) — Progress tracker for post-MVP features.
+- [docs/GITHUB-UPLOAD-GUIDE.md](docs/GITHUB-UPLOAD-GUIDE.md) — Guide for uploading updates and GitHub Pages.
 - [docs/README.md](docs/README.md) — Full index of design and architecture documents (`00`–`38`).
 
 ---
