@@ -1,0 +1,35 @@
+import { h, render } from 'preact';
+import { date } from '../sim/clock';
+import type { Speed, Stock } from '../shared/types';
+let armed = 0;
+
+const BADGE: Record<string, { label: string; color: string }> = {
+  food: { label: 'Food', color: '#e3c04a' },
+  wood: { label: 'Wood', color: '#8a6238' },
+  stone: { label: 'Stone', color: '#9c9890' },
+  tools: { label: 'Tools', color: '#6fc3df' },
+};
+
+export function drawHud(
+  tick: number, speed: Speed, seed: number, setSpeed: (s: Speed) => void,
+  newMap: () => void, stock?: Stock, town = '', menu?: unknown,
+) {
+  const d = date(tick);
+  const button = (label: string, onClick: () => void, on?: boolean, tip?: string) =>
+    h('button', { onClick, 'aria-pressed': on, title: tip }, label);
+  render(h('div', { style: 'display:contents' },
+    h('strong', { class: 'clock' }, `Y${d.year} ${d.season} ${d.day} · ${d.time}`),
+    h('span', { class: 'group' },
+      ...([0, 1, 3, 10] as Speed[]).map(s => button(s ? `${s}x` : '⏸', () => setSpeed(s), s === speed, s ? `Speed ${s}x` : 'Pause (Space)'))),
+    button(Date.now() - armed < 4000 ? 'Confirm new map?' : 'New map',
+      () => { if (Date.now() - armed < 4000) { armed = 0; newMap(); } else armed = Date.now(); }, undefined, 'Generate a new seeded map'),
+    h('span', { class: 'seed-badge' }, `#${seed}`),
+    stock && h('span', { class: 'group resources' },
+      ...(['food', 'wood', 'stone', 'tools'] as const).map(g =>
+        h('span', { class: 'pill', title: BADGE[g].label },
+          h('span', { class: 'dot', style: `background:${BADGE[g].color}` }),
+          `${BADGE[g].label} ${stock[g] ?? 0}`))),
+    menu as never,
+    h('span', { class: 'status-strip', title: town }, town),
+  ), document.getElementById('hud')!);
+}

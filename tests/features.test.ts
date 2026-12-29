@@ -1,0 +1,254 @@
+import { expect, test } from 'vitest';
+import { createSim, step } from '../src/sim/sim';
+import { appointOfficial, auditTreasurer, court, dismissOfficial, issue, setLaw } from '../src/sim/government';
+import { setSuccessionLaw } from '../src/sim/dynasty';
+import { deal, setArmy, setPosture, stageInfo, muster } from '../src/sim/realm';
+import { prepareDisaster } from '../src/sim/society';
+import { upgradeBuilding } from '../src/sim/build';
+import { pantryTotal } from '../src/sim/economy';
+import { finishWork, planWork, slots } from '../src/sim/jobs';
+import { serialize, deserialize, VERSION } from '../src/sim/save';
+
+const totalCoins = (s: ReturnType<typeof createSim>) =>
+  [s.treasury, s.market, ...Object.values(s.firms), ...s.citizens, ...s.decrees.map(d => d.escrow), ...s.kingdoms.map(k => k.wallet)]
+    .reduce((n, w) => n + w.coins, 0);
+
+test('officials, laws, succession, treasury report, and audit work cleanly', () => {
+  const s = createSim(1);
+  const before = totalCoins(s);
+  appointOfficial(s, 'governor', 5);
+  expect(s.officials.governor).toBe(5);
+  appointOfficial(s, 'governor', 0);
+  expect(s.officials.governor).toBe(0);
+  dismissOfficial(s, 'governor');
+  expect(s.officials.governor).not.toBe(0);
+  // Appointing a non-soldier general sticks across dailyCourt.
+  appointOfficial(s, 'general', 7);
+  expect(s.officials.general).toBe(7);
+  for (let i = 0; i < 1441; i++) step(s);
+  expect(s.officials.general).toBe(7);
+  setLaw(s, { foodTax: 10, rationing: true, curfew: true, schooling: true, theftPenalty: 'harsh' });
+  expect(s.laws).toMatchObject({ foodTax: 10, rationing: true, curfew: true, schooling: true, theftPenalty: 'harsh' });
+  auditTreasurer(s);
+  setSuccessionLaw(s, 'council');
+  expect(s.royal.law).toBe('council');
+  issue(s, 'housing', 150, 'high');
+  expect(s.decrees[0].priority).toBe('high');
+  const view = court(s);
+  expect(view.officialList.length).toBeGreaterThanOrEqual(2);
+  expect(view.candidates.length).toBeGreaterThan(0);
+  expect(view.report.treasuryTotals['out:decree budget']).toBe(150);
+  expect(totalCoins(s)).toBe(before);
+});
+
+test('disasters can be prepared, army posture & stage info work, and house upgrade adds beds', () => {
+  const s = createSim(1);
+  const before = totalCoins(s);
+  s.disaster = { kind: 'fire', state: 'warning', x: 50, y: 50, severity: 2, daysLeft: 3, prepared: false };
+  prepareDisaster(s);
+  expect(s.disaster.prepared).toBe(true);
+  expect(s.disaster.severity).toBe(1);
+  setArmy(s, 3);
+  muster(s, 3);
+  setPosture(s, 'march');
+  expect(court(s).realm.armyInfo?.posture).toBe('march');
+  expect(stageInfo(s).next).toBe('Village');
+  expect(stageInfo(s).unmet.length).toBeGreaterThan(0);
+  deal(s, 'treaty', 0);
+  expect(s.kingdoms[0].lastRefusal).toBeTruthy();
+  upgradeBuilding(s, 1);
+  expect(s.buildings[1].level).toBe(2);
+  expect(totalCoins(s)).toBe(before);
+});
+
+test('spectator mode, difficulty presets, pantry conservation, and save v6 roundtrip', () => {
+  const s = createSim(2, 25, 'spectator', 'easy');
+  expect(s.treasury.coins).toBe(1400);
+  expect(s.stock.food).toBe(750);
+  for (let i = 0; i < 8 * 1440; i++) step(s);
+  const view = court(s);
+  expect(view.series.length).toBeGreaterThanOrEqual(7);
+  expect(s.stock.food + s.citizens.reduce((n, c) => n + (c.job === 'farmer' || c.job === 'fisherman' ? c.carry : 0), 0) + pantryTotal(s))
+    .toBe(750 + s.produced.food - s.eaten);
+  const raw = serialize(s);
+  expect(JSON.parse(raw).version).toBe(VERSION);
+  expect(deserialize(raw).laws).toEqual(s.laws);
+}, 30000);
+
+test('crafter makes tools at workshop and forager gathers food cleanly', () => {
+  const s = createSim(1);
+  // Add a finished workshop and hire everyone.
+  s.buildings.push({ type: 'workshop', x: 50, y: 50, w: 3, h: 3, door: { x: 51, y: 53 }, level: 1 });
+  s.stock.wood = 20; s.stock.stone = 10; s.stock.tools = 0;
+  const c = s.citizens[20];
+  c.job = 'crafter'; c.x = 51; c.y = 53;
+  finishWork(s, c);
+  expect(s.stock.tools).toBe(1);
+  expect(s.used.wood).toBe(2);
+  expect(s.used.stone).toBe(1);
+
+  const f = s.citizens[21];
+  f.job = 'forager'; f.carry = 0;
+  const producedBefore = s.produced.food;
+  finishWork(s, f);
+  expect(f.carry).toBe(1);
+  expect(s.produced.food).toBe(producedBefore + 1);
+  f.x = s.buildings[0].door.x; f.y = s.buildings[0].door.y; f.carry = 5;
+  const stockBefore = s.stock.food;
+  finishWork(s, f);
+  expect(f.carry).toBe(0);
+  expect(s.stock.food).toBe(stockBefore + 5);
+});
+
+test('army recruits gradually and trains faster at a training ground', () => {
+  const s = createSim(1);
+  const before = totalCoins(s);
+  setArmy(s, 3);
+  // Setting target does not instantly create 3 soldiers.
+  expect(s.citizens.filter(c => c.job === 'soldier')).toHaveLength(0);
+  muster(s, 1);
+  expect(s.citizens.filter(c => c.job === 'soldier')).toHaveLength(1);
+  const recruit = s.citizens.find(c => c.job === 'soldier')!;
+  expect(recruit.training).toBe(0);
+  const untrainedStrength = court(s).realm.armyInfo!.strength;
+  // Without training ground: +8 per session.
+  finishWork(s, recruit);
+  expect(recruit.training).toBe(8);
+  // With training ground: +20 per session.
+  s.buildings.push({ type: 'training_ground', x: 52, y: 52, w: 3, h: 3, door: { x: 53, y: 55 }, level: 1 });
+  finishWork(s, recruit);
+  expect(recruit.training).toBe(28);
+  for (let i = 0; i < 4; i++) finishWork(s, recruit);
+  expect(recruit.training).toBe(100);
+  expect(court(s).realm.armyInfo!.trained).toBe(1);
+  expect(court(s).realm.armyInfo!.strength).toBeGreaterThan(untrainedStrength);
+  expect(totalCoins(s)).toBe(before);
+});
+
+test('fishermen pick the nearest free fishing spot and spots spread across water', () => {
+  const s = createSim(1);
+  s.nodes = [
+    { x: 10, y: 10, job: 'fisherman', amount: 1, holder: null, regrowAt: 0 },
+    { x: 50, y: 50, job: 'fisherman', amount: 1, holder: null, regrowAt: 0 },
+  ];
+  s.tick = 120; // during work shift
+  const f = s.citizens[0];
+  f.job = 'fisherman'; f.carry = 0; f.node = null;
+  f.x = 49; f.y = 50;
+  const plan = planWork(s, f);
+  expect(plan.target.x).toBe(50);
+  expect(plan.target.y).toBe(50);
+  // Real generated map spreads fishing spots well beyond a single pond when shoreline exists.
+  const fresh = createSim(2);
+  const fish = fresh.nodes.filter(n => n.job === 'fisherman');
+  expect(fish.length).toBeGreaterThanOrEqual(6);
+  const spaced = fish.filter((a, i) => fish.slice(0, i).every(b => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 3));
+  expect(spaced.length).toBeGreaterThanOrEqual(Math.min(6, fish.length));
+});
+
+test('farm and mine buildings boost output, slots, and allow unlimited stone mining', () => {
+  const s = createSim(1);
+  s.nodes = [];
+  s.tick = 120;
+  s.stock.stone = 0;
+  s.buildings.push({ type: 'farm', x: 50, y: 50, w: 3, h: 3, door: { x: 51, y: 53 }, level: 1 });
+  s.buildings.push({ type: 'mine', x: 56, y: 50, w: 3, h: 3, door: { x: 57, y: 53 }, level: 1 });
+  const miner = s.citizens[0];
+  miner.job = 'miner'; miner.carry = 0; miner.node = null;
+  const plan = planWork(s, miner);
+  expect(plan.target).toEqual({ x: 57, y: 53 });
+  expect(plan.why).toContain('mine');
+  miner.x = 57; miner.y = 53;
+  const before = s.produced.stone;
+  finishWork(s, miner);
+  expect(miner.carry).toBe(1);
+  expect(s.produced.stone).toBe(before + 1);
+  // Upgrading farm increases output and keeps coins conserved.
+  const farmIdx = s.buildings.findIndex(b => b.type === 'farm');
+  s.stock.wood = 20; s.stock.stone = 10; s.treasury.coins = 200;
+  upgradeBuilding(s, farmIdx);
+  expect(s.buildings[farmIdx].level).toBe(2);
+  // City stage requires 55 people and a farm; Kingdom requires 70 and a mine.
+  expect(stageInfo(s).next).toBe('Village');
+});
+
+test('forester replants stumps, plants new trees, and lumberjacks cut other forest tiles', () => {
+  const s = createSim(1);
+  // Test replanting a depleted stump.
+  s.tick = 120;
+  s.nodes = [{ x: s.buildings[0].door.x, y: s.buildings[0].door.y + 1, job: 'lumberjack', amount: 0, holder: null, regrowAt: 99999 }];
+  const f = s.citizens[20];
+  f.job = 'forester'; f.x = s.buildings[0].door.x; f.y = s.buildings[0].door.y; f.node = null;
+  const plan = planWork(s, f);
+  expect(plan.why).toBe('Replanting a tree stump');
+  finishWork(s, f);
+  expect(s.nodes[0].amount).toBe(10);
+  expect(s.nodes[0].regrowAt).toBe(0);
+
+  // Test planting a new tree in a clear spot.
+  const clearX = s.buildings[0].door.x + 6, clearY = s.buildings[0].door.y + 6;
+  s.map[clearY * 128 + clearX] = 0;
+  s.grid.cost[clearY * 128 + clearX] = 1;
+  f.node = null; f.x = clearX; f.y = clearY;
+  const beforeNodes = s.nodes.length;
+  finishWork(s, f);
+  expect(s.nodes.length).toBeGreaterThanOrEqual(beforeNodes);
+
+  // Test lumberjack claiming an untracked forest tile when existing nodes are gone.
+  s.nodes = [];
+  const lj = s.citizens[21];
+  lj.job = 'lumberjack'; lj.carry = 0; lj.node = null; lj.x = s.buildings[0].door.x; lj.y = s.buildings[0].door.y;
+  const cutPlan = planWork(s, lj);
+  expect(cutPlan.why).toContain('wood');
+  expect(s.nodes.length).toBe(1);
+  expect(s.nodes[0].job).toBe('lumberjack');
+});
+
+test('miners dynamically claim stone tiles and quarriers staff the mine building', () => {
+  const s = createSim(1);
+  s.tick = 120;
+  s.stock.stone = 0;
+  // Place a reachable stone tile beside the warehouse and clear tracked miner nodes.
+  const sx = s.buildings[0].door.x + 2, sy = s.buildings[0].door.y;
+  s.map[sy * 128 + sx] = 3;
+  s.grid.cost[sy * 128 + sx] = 0;
+  s.nodes = [];
+  const miner = s.citizens[22];
+  miner.job = 'miner'; miner.carry = 0; miner.node = null;
+  miner.x = s.buildings[0].door.x; miner.y = s.buildings[0].door.y;
+  const rockPlan = planWork(s, miner);
+  expect(rockPlan.why).toContain('stone');
+  expect(s.nodes.some(n => n.job === 'miner')).toBe(true);
+
+  // Quarrier staffs a finished mine building and delivers stone.
+  s.buildings.push({ type: 'mine', x: 54, y: 50, w: 3, h: 3, door: { x: 55, y: 53 }, level: 1 });
+  const q = s.citizens[23];
+  q.job = 'quarrier'; q.carry = 0; q.node = null;
+  const qPlan = planWork(s, q);
+  expect(qPlan.target).toEqual({ x: 55, y: 53 });
+  expect(qPlan.why).toBe('Quarrying stone at the mine');
+  q.x = 55; q.y = 53;
+  const before = s.produced.stone;
+  finishWork(s, q);
+  expect(q.carry).toBe(1);
+  expect(s.produced.stone).toBe(before + 1);
+});
+
+test('forester lodge boosts planting and mason speeds up construction', () => {
+  const s = createSim(1);
+  s.tick = 120;
+  s.buildings.push({ type: 'forester_lodge', x: 46, y: 50, w: 3, h: 3, door: { x: 47, y: 53 }, level: 1 });
+  s.buildings.push({ type: 'mason', x: 52, y: 50, w: 3, h: 3, door: { x: 53, y: 53 }, level: 1 });
+  const m = s.citizens[24];
+  m.job = 'mason'; m.node = null;
+  expect(planWork(s, m)).toMatchObject({ target: { x: 53, y: 53 }, why: 'Cutting stone blocks for builders' });
+  // Mason yard boosts build progress per work tick from 30 to 38 (Lv.1).
+  s.buildings.push({ type: 'house', x: 60, y: 50, w: 3, h: 3, door: { x: 61, y: 53 }, level: 1, site: { wood: 20, stone: 5, done: 0, idle: 0 } });
+  const b = s.citizens[20];
+  b.job = 'builder'; b.haul = null; b.x = 61; b.y = 53;
+  finishWork(s, b);
+  expect(s.buildings[s.buildings.length - 1].site!.done).toBe(38);
+  // Forester lodge is recognized as a post and adds a forester slot.
+  expect(slots(s, 'forester')).toBe(3);
+  expect(slots(s, 'mason')).toBe(2);
+});

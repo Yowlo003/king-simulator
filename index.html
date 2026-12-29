@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>King Simulator</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #14232b; color: #f2ead3; font: 14px Georgia, serif; }
+  button { font: inherit; padding: 4px 8px; background: #14232b; color: inherit; border: 1px solid #b8923f; cursor: pointer; }
+  button:hover:not(:disabled) { background: #2d424b; }
+  button[aria-pressed=true] { background: #b8923f; color: #14232b; }
+  #hud { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; background: #23343b; border-bottom: 3px solid #b8923f; font-variant-numeric: tabular-nums; }
+  #hud .clock { font-size: 14px; white-space: nowrap; margin-right: 4px; }
+  #hud .seed-badge { font-size: 12px; opacity: .75; }
+  #hud .group { display: flex; gap: 3px; }
+  #hud .pill { border: 1px solid #b8923f66; border-radius: 10px; padding: 2px 8px; white-space: nowrap; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+  #hud .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; border: 1px solid #0006; flex-shrink: 0; }
+  #hud .status-strip { order: 2; flex-basis: 100%; min-width: 0; font-size: 12px; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game-menu { position: relative; margin-left: auto; }
+  .game-menu summary { list-style: none; cursor: pointer; padding: 4px 10px; background: #14232b; border: 1px solid #b8923f; white-space: nowrap; }
+  .menu-drop { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 6; max-height: 75vh; max-width: calc(100vw - 16px); overflow: auto; width: 250px; padding: 8px; display: grid; gap: 5px; background: #23343b; border: 2px solid #b8923f; box-shadow: 0 8px 24px #0008; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #side { position: fixed; right: 0; bottom: 0; width: 310px; overflow: auto; padding: 0 10px 12px; background: #23343bf2; border-left: 3px solid #b8923f; font-size: 13px; z-index: 2; scrollbar-width: thin; scrollbar-color: #b8923f #14232b; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #side.closed { width: auto; bottom: auto; padding: 4px; }
+  #side nav { position: sticky; top: 0; display: flex; gap: 2px; padding: 6px 0; background: #23343b; white-space: nowrap; z-index: 2; }
+  #side nav button { width: auto; font-size: 11px; padding: 4px 6px; margin: 0; }
+  #side h3 { margin: 10px 0 4px; font-size: 14px; color: #f5dfb0; }
+  #side button { display: block; width: 100%; text-align: left; margin: 3px 0; font-size: 12px; }
+  #side button:disabled { opacity: .45; cursor: not-allowed; }
+  #side small { display: block; opacity: .8; font-size: 11px; }
+  #side .alert-row { display: flex; gap: 2px; align-items: stretch; }
+  #side .alert { border-color: #e0704a; flex: 1; }
+  #side .alert.critical { background: #4a221d; border-color: #ff6a4a; }
+  #side .alert-x { width: 24px; text-align: center; padding: 2px; }
+  #side .danger { background: #8c2f22; }
+  .guide { border: 1px solid #b8923f; padding: 6px 8px; margin: 6px 0; background: #14232b88; }
+  .council-card { border: 1px solid #b8923f66; padding: 6px; margin: 4px 0; background: #14232b66; }
+  .candidate-list { max-height: 150px; overflow-y: auto; margin-top: 4px; border-top: 1px solid #b8923f44; padding-top: 4px; scrollbar-width: thin; scrollbar-color: #b8923f #14232b; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .chart-box { border: 1px solid #b8923f55; padding: 5px 7px; margin: 4px 0; background: #14232b88; }
+  .chart-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; }
+  .ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; border: 1px solid #b8923f55; padding: 6px; background: #14232b88; }
+  #side input[type=search] { width: 100%; box-sizing: border-box; background: #14232b; color: #f2ead3; border: 1px solid #b8923f; padding: 5px; margin-bottom: 4px; }
+  .chips { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; margin: 3px 0; }
+  #side .chips button { text-align: center; flex: 1; width: auto; }
+  meter { width: 120px; }
+  #minimap { position: fixed; left: 10px; bottom: 10px; width: 148px; height: 148px; border: 2px solid #b8923f; background: #14232b; z-index: 2; cursor: crosshair; image-rendering: pixelated; box-shadow: 0 4px 14px #0008; touch-action: none; }
+  #toast { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 7; pointer-events: none; max-width: calc(100vw - 24px); }
+  .toast-box { background: #23343b; border: 2px solid #b8923f; padding: 7px 14px; font-size: 13px; box-shadow: 0 6px 18px #0009; text-align: center; }
+  .toast-box.warn { border-color: #e0704a; background: #3b2320; }
+  #sky { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  #sky.rain { background-image: radial-gradient(1px 9px at 20px 25px, #cfe8ff88 60%, transparent), radial-gradient(1px 8px at 62px 78px, #cfe8ff66 60%, transparent), radial-gradient(1px 7px at 42px 50px, #cfe8ff55 60%, transparent); background-size: 84px 112px; animation: rain .5s linear infinite; }
+  #sky.snow { background-image: radial-gradient(#fff 2px, transparent 3px), radial-gradient(#ffffffaa 1px, transparent 2px); background-size: 90px 90px, 55px 55px; animation: snow 5s linear infinite; }
+  @keyframes rain { to { background-position: -84px 224px; } }
+  @keyframes snow { to { background-position: 90px 450px, -55px 275px; } }
+  .menu-backdrop { position: fixed; inset: 0; z-index: 10; background: #0c171ccc; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .menu-card { background: #23343b; border: 3px solid #b8923f; padding: 20px 24px; max-width: 440px; width: 100%; box-shadow: 0 12px 36px #000b; }
+  .menu-card h1 { margin: 0 0 4px; font-size: 26px; color: #f5dfb0; }
+  .menu-sub { margin: 0 0 14px; opacity: .85; font-size: 13px; }
+  .menu-row { display: flex; gap: 6px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+  .menu-row label { min-width: 90px; font-size: 13px; }
+  .menu-row input[type=number] { flex: 1; background: #14232b; color: #f2ead3; border: 1px solid #b8923f; padding: 5px; font: inherit; }
+  .menu-row input[type=range] { flex: 1; }
+  .menu-hint { display: block; opacity: .78; font-size: 11px; margin: -2px 0 8px 96px; }
+  .menu-actions { display: grid; gap: 6px; margin-top: 14px; }
+  .menu-actions .primary { background: #b8923f; color: #14232b; font-weight: bold; padding: 8px; }
+  @media (max-width: 700px) {
+    #hud { padding: 5px 6px; gap: 4px; font-size: 12px; }
+    #hud .clock { font-size: 12px; }
+    #hud .seed-badge { display: none; }
+    #hud .resources { order: 1; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+    #hud .pill { font-size: 11px; padding: 2px 6px; }
+    #hud .status-strip { font-size: 11px; }
+    button { min-height: 34px; padding: 5px 8px; }
+    #side { top: auto !important; left: 0; width: auto; height: 44vh; border-top: 3px solid #b8923f; border-left: none; border-radius: 10px 10px 0 0; padding: 0 10px env(safe-area-inset-bottom, 12px); }
+    #side.closed { left: auto; height: auto; border-top: none; border-radius: 0 0 0 8px; }
+    #side nav button { min-height: 34px; font-size: 12px; padding: 4px 7px; }
+    #side button { min-height: 36px; }
+    #minimap { width: 92px; height: 92px; left: 6px; bottom: 8px; transition: bottom .15s ease; }
+    #side:not(.closed) ~ #minimap { bottom: calc(44vh + 8px); }
+    .menu-card { padding: 14px 16px; max-height: 92vh; overflow-y: auto; }
+    .menu-hint { margin-left: 0; }
+  }
+</style>
+<div id="hud"></div>
+<div id="side"></div>
+<div id="sky"></div>
+<script type="module" src="/src/main.ts"></script>
