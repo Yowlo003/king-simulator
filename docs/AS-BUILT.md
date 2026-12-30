@@ -16,7 +16,7 @@ Where the game differs from the design documents. When they disagree, this file 
   - Added `merchant` (market, 2 slots), `crafter` (workshop toolmaker, 2 slots), `forester` (2 slots; +1/+2 at `forester_lodge`, replants stumps and plants new trees like Banished), `quarrier` (mine building, 2 slots; Lv.2: 3 slots), `mason` (`mason` building, 2 slots; Lv.2: 3 slots, speeds construction), `hunter` (`hunting_lodge`, 2 slots; Lv.2: 3 slots, hunts ambient wildlife and wolves for food), `shepherd` (`pasture`, 2 slots; Lv.2: 3 slots, tends sheep & cows for renewable food), and `forager` (fallback wild food gatherer, 6 slots).
   - Higher base slots (`farmer` 6, `fisherman` 5, `lumberjack` 5, `miner` 4, `builder` 4, `guard` 2, `teacher` 1) plus population scaling above 25 citizens for farmers, fishermen, lumberjacks, miners, and builders.
   - Immediate `hire(s)` when non-house buildings finish; clearer idle reason when wood/stone storage is full.
-  - Workers pick the nearest free resource node (by Manhattan distance). Lumberjacks dynamically claim any reachable forest tile (up to 120 tracked trees) and miners dynamically claim any reachable stone-edge tile (up to 60 tracked rock nodes) when initial nodes are depleted or busy.
+  - Workers pick the nearest free resource node (by Manhattan distance). Lumberjacks dynamically claim any reachable forest tile (up to 120 tracked trees) and miners dynamically claim any reachable stone-edge tile (up to 60 tracked rock nodes) when initial nodes are depleted or busy. Cut trees do **not** regrow naturally — only `forester` workers replant bare stumps or clearings into slow-growing saplings (`20` in-game days to mature, `120` base work ticks, capped at `16` active saplings so planting isn't spammed).
 - Economy & town: household pantries (up to 2 food buffered per home), foraging fallback, workshops/tools (+25% output for 10 work days), placed `farm` (+20%/+35% farmer output, +3/+5 slots, placed near fertile land), `mine` (unlimited stone source, +20%/+35% speed, +2/+3 slots, placed near stone), `forester_lodge` (+25%/+45% planting speed, +1/+2 forester slots, placed near forest), `mason` (+25%/+45% construction speed, 2/3 mason slots, placed near stone), `hunting_lodge` (3×3, 15 wood, 5 stone, preferred near forest, 2/3 hunter slots), `pasture` (3×3, 15 wood, preferred near fertile land, spawns 2 sheep + 1 cow, 2/3 shepherd slots), markets, wells, granaries (+300 food cap), jails, barracks, training ground, connecting dirt roads (+30% walk speed), and level 2 upgrades for houses (+2 beds), warehouses (+200 food cap), workshops, granaries, farms, mines, forester lodges, mason yards, hunting lodges, and pastures.
 - Wildlife & livestock (Phases 1–4):
   - Ambient `deer` (3 food, cap 10), `rabbit` (1 food, cap 12), and `boar` (4 food, cap 5) spawn deterministically from the map seed away from the warehouse, roam/graze near their home clearing, flee nearby citizens and wolves (except the hunter claiming them), and breed in Spring/Summer/Autumn (paused in Winter).
@@ -44,8 +44,8 @@ Where the game differs from the design documents. When they disagree, this file 
 - One settlement; stages stop at Kingdom conditions without multi-settlement governors or territory maps.
 - Courts, schools, factions, weather, disasters, and war are summary/lightweight versions.
 - Pathfinding tracks expansion budget stats without a multi-tick FIFO queue.
-- Custom citizen art uses a single loaded frame (built-in pixel art has 3-frame walk animation).
 - External `.ogg`/`.png` art files are not yet supplied (built-in fallbacks run everywhere); physical-device phone testing is still recommended alongside the responsive CSS pass.
+- Custom citizen PNG overrides (`public/assets/citizen/citizen_<job>.png`) automatically support 3-frame (`[idle, walk1, walk2]`) and 2-frame (`[idle, walk]`) horizontal sprite sheets, as well as single-frame art (with a subtle walk hop), preserving aspect ratio.
 
 ## Assets the game loads
 Put a file at the path to replace the built-in art or sound.
@@ -72,6 +72,7 @@ Put a file at the path to replace the built-in art or sound.
 | `construction.foundation` | `public/assets/construction/construction_foundation.png` |
 | `construction.frame` | `public/assets/construction/construction_frame.png` |
 | `vegetation.tree` | `public/assets/vegetation/vegetation_tree.png` |
+| `vegetation.sapling` | `public/assets/vegetation/vegetation_sapling.png` |
 | `vegetation.stump` | `public/assets/vegetation/vegetation_stump.png` |
 | `site.farmer` | `public/assets/site/site_farmer.png` |
 | `site.fisherman` | `public/assets/site/site_fisherman.png` |

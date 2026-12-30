@@ -187,12 +187,17 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
       ];
     }
     if (node) {
+      const isTree = node.job === 'lumberjack';
+      const status = isTree
+        ? (node.amount > 0 ? 'Full tree' : node.regrowAt > 0 ? 'Growing sapling' : 'Cut stump (needs a forester)')
+        : null;
       return [
         h('button', { onClick: close }, 'Back to list (Esc)'),
         title(`Resource: ${node.job}`),
         line(`Location: (${node.x}, ${node.y})`),
+        status ? line(`Status: ${status}`) : null,
         line(`Remaining: ${node.amount}`),
-        node.regrowAt > 0 ? line(`Regrows on Y${date(node.regrowAt).year} ${date(node.regrowAt).season} ${date(node.regrowAt).day}`) : null,
+        node.regrowAt > 0 ? line(`${isTree ? 'Matures' : 'Regrows'} on Y${date(node.regrowAt).year} ${date(node.regrowAt).season} ${date(node.regrowAt).day}`) : null,
       ];
     }
     return [

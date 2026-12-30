@@ -1,6 +1,8 @@
 import { h } from 'preact';
 import { volume, setVolume, musicVolume, setMusicVolume } from '../assets/audio';
 import { missing } from '../assets/loader';
+import { VERSION_LABEL } from '../shared/version';
+import { VERSION as SAVE_VERSION } from '../sim/save';
 import type { Command } from '../shared/types';
 export function download(data: string) {
   const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -45,5 +47,6 @@ export function saveMenu(
       h('details', null,
         h('summary', null, `Using built-in art or sound (${missing.length})`),
         ...missing.map(m => h('div', { style: 'font-size:11px' }, m))),
+      h('div', { class: 'menu-version' }, `King Simulator ${VERSION_LABEL} · Save v${SAVE_VERSION}`),
     ));
 }

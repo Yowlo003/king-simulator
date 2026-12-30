@@ -222,6 +222,16 @@ export function builtIn(): Record<string, Texture> {
       r('#c4a06a', 4, 7, 8, 2);
       r('#8a6238', 6, 8, 4, 1);
     }),
+    'vegetation.sapling': make(16, 16, r => {
+      // Soft ground shadow
+      r('#172c1a66', 5, 12, 6, 2);
+      // Young slender stem
+      r('#5a3d22', 7, 8, 2, 5);
+      // Small bright green sapling crown
+      r('#245831', 4, 5, 8, 4);
+      r('#3c8a4c', 5, 3, 6, 4);
+      r('#59b069', 6, 2, 4, 2);
+    }),
     'site.miner': make(24, 24, r => {
       // Ground shadow
       r('#45433e', 3, 18, 18, 4);

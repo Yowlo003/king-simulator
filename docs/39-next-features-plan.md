@@ -34,7 +34,7 @@ Follows the finished Milestones 1 to 11. Each build is released and tested on it
 - [x] Fire, flood, and disease disasters with warnings, preparation, and recovery.
 - [x] Gradual army recruitment, soldier training (0–100%) with `training_ground` bonus, named generals, posture/morale/gear; neighbors with temperaments, distrust, and refusal reasons.
 - [x] Procedural medieval music, more SFX (decree, crime, battle), and forest/stone/water visual upgrades (baked woodland trees and rock outcrops, spread shoreline fishing spots, wave glints, seamless staggered rain).
-- [ ] Walking frames for custom citizen art (built-in pixel art already has 3-frame walk animation).
+- [x] Walking frames for custom citizen art (supports 3-frame `[idle, walk1, walk2]` and 2-frame `[idle, walk]` horizontal sprite sheets on `citizen_<job>.png`, plus single-frame hop fallback and true aspect ratio).
 - Done when: two games on different seeds feel noticeably different.
 
 ## Wildlife

@@ -17,6 +17,7 @@
   .game-menu { position: relative; margin-left: auto; }
   .game-menu summary { list-style: none; cursor: pointer; padding: 4px 10px; background: #14232b; border: 1px solid #b8923f; white-space: nowrap; }
   .menu-drop { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 6; max-height: 75vh; max-width: calc(100vw - 16px); overflow: auto; width: 250px; padding: 8px; display: grid; gap: 5px; background: #23343b; border: 2px solid #b8923f; box-shadow: 0 8px 24px #0008; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .menu-version { font-size: 11px; opacity: .7; text-align: center; padding-top: 4px; border-top: 1px solid #b8923f44; }
   #side { position: fixed; right: 0; bottom: 0; width: 310px; overflow: auto; padding: 0 10px 12px; background: #23343bf2; border-left: 3px solid #b8923f; font-size: 13px; z-index: 2; scrollbar-width: thin; scrollbar-color: #b8923f #14232b; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   #side.closed { width: auto; bottom: auto; padding: 4px; }
   #side nav { position: sticky; top: 0; display: flex; gap: 2px; padding: 6px 0; background: #23343b; white-space: nowrap; z-index: 2; }
@@ -51,7 +52,8 @@
   @keyframes snow { to { background-position: 90px 450px, -55px 275px; } }
   .menu-backdrop { position: fixed; inset: 0; z-index: 10; background: #0c171ccc; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .menu-card { background: #23343b; border: 3px solid #b8923f; padding: 20px 24px; max-width: 440px; width: 100%; box-shadow: 0 12px 36px #000b; }
-  .menu-card h1 { margin: 0 0 4px; font-size: 26px; color: #f5dfb0; }
+  .menu-card h1 { margin: 0 0 4px; font-size: 26px; color: #f5dfb0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .version-tag { font-size: 12px; font-weight: normal; color: #f2ead3; opacity: .75; border: 1px solid #b8923f66; border-radius: 10px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
   .menu-sub { margin: 0 0 14px; opacity: .85; font-size: 13px; }
   .menu-row { display: flex; gap: 6px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
   .menu-row label { min-width: 90px; font-size: 13px; }

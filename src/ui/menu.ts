@@ -1,5 +1,6 @@
 import { h, render } from 'preact';
 import { volume, setVolume, musicVolume, setMusicVolume } from '../assets/audio';
+import { VERSION_LABEL } from '../shared/version';
 import type { Difficulty, GameMode } from '../shared/types';
 
 type StartOpts = {
@@ -35,7 +36,7 @@ export function drawStartMenu(opts: StartOpts) {
   if (!seedVal) seedVal = opts.seed;
   render(h('div', { class: 'menu-backdrop' },
     h('div', { class: 'menu-card' },
-      h('h1', null, 'King Simulator'),
+      h('h1', { class: 'menu-title' }, 'King Simulator ', h('span', { class: 'version-tag' }, VERSION_LABEL)),
       h('p', { class: 'menu-sub' }, 'You govern. The kingdom runs itself.'),
       h('div', { class: 'menu-row' },
         h('label', null, 'Map seed'),

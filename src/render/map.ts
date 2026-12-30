@@ -1,9 +1,10 @@
-import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { addCamera } from './camera';
 import { paintGround } from './ground';
 import { builtIn, people } from './sprites';
 import { registry } from '../assets/registry';
 import { loadAsset } from '../assets/loader';
+import { citizenFrameRects } from '../shared/frames';
 import { SIZE, TERRAIN, TILE, type Animal, type Building, type Citizen, type Disaster, type Node } from '../shared/types';
 
 const image = (path: string) => new Promise<Texture>((ok, fail) => {
@@ -27,6 +28,17 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
 
   const art: Record<string, Texture | null> = {};
   await Promise.all(registry.filter(d => d.path.endsWith('.png')).map(async d => { art[d.id] = await loadAsset(d, image); }));
+  const customFrames = new Map<string, Texture[]>();
+  for (const d of registry) {
+    if (!d.id.startsWith('citizen.')) continue;
+    const tex = art[d.id];
+    if (!tex) continue;
+    if (tex.height <= 32) tex.source.scaleMode = 'nearest';
+    const rects = citizenFrameRects(tex.width, tex.height);
+    if (rects.length) {
+      customFrames.set(d.id, rects.map(r => new Texture({ source: tex.source, frame: new Rectangle(r.x, r.y, r.w, r.h) })));
+    }
+  }
   const drawn = builtIn();
   for (const [id, texture] of Object.entries(drawn)) art[id] ??= texture;
   const c = app.canvas;
@@ -65,14 +77,18 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
       const dx = d.x - d.g.x, dy = d.y - d.g.y, walking = Math.hypot(dx, dy) > 1.5;
       d.g.x += dx * k; d.g.y += dy * k;
       if (Math.abs(dx) > 1) d.face = Math.sign(dx);
-      const custom = art[`citizen.${d.job}`];
-      const frames = people[d.job] ?? people.none;
-      // Use custom PNG when loaded (supports single frame); otherwise built-in walk animation.
-      d.g.texture = custom && !drawn[`citizen.${d.job}`]
-        ? custom
-        : frames[walking ? 1 + (Math.floor(performance.now() / 160) % 2) : 0];
+      const frames = customFrames.get(`citizen.${d.job}`) ?? people[d.job] ?? people.none;
+      const stepIdx = Math.floor(performance.now() / 160);
+      d.g.texture = frames.length >= 3
+        ? frames[walking ? 1 + (stepIdx % 2) : 0]
+        : frames.length === 2
+          ? frames[walking ? stepIdx % 2 : 0]
+          : frames[0];
+      // Single-frame custom art gets a subtle hop while walking so it still feels alive.
+      d.g.anchor.set(0.5, walking && frames.length === 1 && stepIdx % 2 === 0 ? 0.78 : 0.7);
       const height = d.child ? 20 : 30;
-      d.g.height = height; d.g.width = height * 0.72;
+      const aspect = d.g.texture.width / Math.max(1, d.g.texture.height);
+      d.g.height = height; d.g.width = height * aspect;
       d.g.scale.x = Math.abs(d.g.scale.x) * d.face;
     }
     for (const a of critters.values()) {
@@ -84,7 +100,7 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
       a.g.scale.x = Math.abs(a.g.scale.x) * a.face;
     }
   });
-  const marks: { g: Graphics; full: boolean }[] = [];
+  const marks: { g: Graphics; state: string }[] = [];
   let curMap: Uint8Array | null = null;
   const COLOR: Record<string, number> = {
     farmer: 0xe3c04a, fisherman: 0x6fc3df, lumberjack: 0x2f8f4e, miner: 0xb9b9c4, quarrier: 0x6d6a75,
@@ -103,14 +119,15 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
   };
   const drawNodes = (nodes: Node[]) => nodes.forEach((n, i) => {
     const full = n.amount > 0;
-    if (marks[i]?.full === full) return;
+    const state = full ? 'full' : n.job === 'lumberjack' && n.regrowAt > 0 ? 'sapling' : 'stump';
+    if (marks[i]?.state === state) return;
     marks[i]?.g.destroy();
     const g = new Graphics();
-    const tex = art[n.job === 'lumberjack' ? (full ? 'vegetation.tree' : 'vegetation.stump') : `site.${n.job}`];
+    const tex = art[n.job === 'lumberjack' ? (full ? 'vegetation.tree' : state === 'sapling' ? 'vegetation.sapling' : 'vegetation.stump') : `site.${n.job}`];
     if (tex) {
       if (n.job === 'lumberjack' && full) g.texture(tex, 0xffffff, -24, -44, 48, 60);
       else if (n.job === 'lumberjack' && !full) {
-        // Mask out any decorative tree baked on this tile before drawing the stump.
+        // Mask out any decorative tree baked on this tile before drawing the stump or sapling.
         g.rect(-16, -24, 32, 40).fill(0x4a7040);
         g.texture(tex, 0xffffff, -16, -16, 32, 32);
       } else if (n.job === 'miner') {
@@ -126,7 +143,7 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
     g.position.set((n.x + off.dx + 0.5) * TILE, (n.y + off.dy + 0.5) * TILE);
     const idx = Math.min(world.children.length, 2);
     world.addChildAt(g, idx);
-    marks[i] = { g, full };
+    marks[i] = { g, state };
   });
   const drawRoads = (roads: number[]) => {
     if (!roads || roads.length === roadKey) return;

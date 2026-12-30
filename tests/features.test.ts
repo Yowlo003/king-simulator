@@ -172,20 +172,41 @@ test('farm and mine buildings boost output, slots, and allow unlimited stone min
   expect(stageInfo(s).next).toBe('Village');
 });
 
-test('forester replants stumps, plants new trees, and lumberjacks cut other forest tiles', () => {
+test('forester replants stumps as slow saplings, cut trees stay stumps, and lumberjacks cut other forest tiles', () => {
   const s = createSim(1);
-  // Test replanting a depleted stump.
+  // Test replanting a depleted stump turns it into a slow-growing sapling (not instant full tree).
   s.tick = 120;
-  s.nodes = [{ x: s.buildings[0].door.x, y: s.buildings[0].door.y + 1, job: 'lumberjack', amount: 0, holder: null, regrowAt: 99999 }];
+  s.nodes = [{ x: s.buildings[0].door.x, y: s.buildings[0].door.y + 1, job: 'lumberjack', amount: 0, holder: null, regrowAt: 0 }];
   const f = s.citizens[20];
   f.job = 'forester'; f.x = s.buildings[0].door.x; f.y = s.buildings[0].door.y; f.node = null;
   const plan = planWork(s, f);
   expect(plan.why).toBe('Replanting a tree stump');
   finishWork(s, f);
+  expect(s.nodes[0].amount).toBe(0);
+  expect(s.nodes[0].regrowAt).toBe(120 + 20 * 1440);
+
+  // Another forester does not spam-replant the already growing sapling.
+  const f2 = s.citizens[24];
+  f2.job = 'forester'; f2.x = s.buildings[0].door.x; f2.y = s.buildings[0].door.y; f2.node = null;
+  const secondPlan = planWork(s, f2);
+  expect(secondPlan.why).not.toBe('Replanting a tree stump');
+
+  // Once enough days pass, the sapling matures into a full-grown tree.
+  s.tick = s.nodes[0].regrowAt;
+  step(s);
   expect(s.nodes[0].amount).toBe(10);
   expect(s.nodes[0].regrowAt).toBe(0);
 
-  // Test planting a new tree in a clear spot.
+  // Cutting the last wood from a tree leaves a bare stump with no natural regrowth.
+  s.nodes[0].amount = 1;
+  s.nodes[0].holder = 21;
+  const lj = s.citizens[21];
+  lj.job = 'lumberjack'; lj.carry = 0; lj.node = 0; lj.x = s.nodes[0].x; lj.y = s.nodes[0].y;
+  finishWork(s, lj);
+  expect(s.nodes[0].amount).toBe(0);
+  expect(s.nodes[0].regrowAt).toBe(0);
+
+  // Test planting a new tree in a clear spot creates a sapling.
   const clearX = s.buildings[0].door.x + 6, clearY = s.buildings[0].door.y + 6;
   s.map[clearY * 128 + clearX] = 0;
   s.grid.cost[clearY * 128 + clearX] = 1;
@@ -196,7 +217,6 @@ test('forester replants stumps, plants new trees, and lumberjacks cut other fore
 
   // Test lumberjack claiming an untracked forest tile when existing nodes are gone.
   s.nodes = [];
-  const lj = s.citizens[21];
   lj.job = 'lumberjack'; lj.carry = 0; lj.node = null; lj.x = s.buildings[0].door.x; lj.y = s.buildings[0].door.y;
   const cutPlan = planWork(s, lj);
   expect(cutPlan.why).toContain('wood');

@@ -20,7 +20,7 @@ export const JOBS: Record<Job, Def> = {
   teacher: { good: 'wood', ticks: 60, slots: 1, size: 0, sites: 0, cap: Infinity },
   merchant: { good: 'food', ticks: 60, slots: 2, size: 0, sites: 0, cap: Infinity },
   crafter: { good: 'tools', ticks: 75, slots: 2, size: 0, sites: 0, cap: 15 },
-  forester: { good: 'wood', ticks: 60, slots: 2, size: 0, sites: 0, cap: Infinity },
+  forester: { good: 'wood', ticks: 120, slots: 2, size: 0, sites: 0, cap: Infinity },
   mason: { good: 'stone', ticks: 70, slots: 2, size: 0, sites: 0, cap: Infinity },
   hunter: { good: 'food', ticks: 75, slots: 2, size: 0, sites: 0, cap: 600 },
   shepherd: { good: 'food', ticks: 70, slots: 2, size: 0, sites: 0, cap: 600 },
@@ -135,6 +135,8 @@ export function release(s: Sim, c: Citizen) {
   if (s.animals) for (const a of s.animals) if (a.holder === c.id) a.holder = null;
 }
 const MAX_TREES = 120;
+const MAX_SAPLINGS = 16;
+export const TREE_GROW_DAYS = 20;
 const isClearForTree = (s: Sim, x: number, y: number) => {
   if (x < 1 || y < 1 || x >= SIZE - 1 || y >= SIZE - 1) return false;
   const k = y * SIZE + x;
@@ -200,6 +202,7 @@ function claimStoneRock(s: Sim, c: Citizen): number {
 /** Finds a nearby clearing beside an existing tree (or forester lodge) where a forester can plant a new tree. */
 function findPlantSpot(s: Sim, c: Citizen): Pos | null {
   if (s.nodes.filter(n => n.job === 'lumberjack').length >= MAX_TREES) return null;
+  if (s.nodes.filter(n => n.job === 'lumberjack' && n.regrowAt > 0).length >= MAX_SAPLINGS) return null;
   const lodge = post(s, 'forester');
   const anchors = s.nodes.filter(n => n.job === 'lumberjack');
   const base = lodge ? lodge.door : anchors.length ? anchors[(c.id * 5 + Math.floor(s.tick / 120)) % anchors.length] : s.buildings[0].door;
@@ -218,11 +221,11 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
   if (c.job === 'builder') return planBuild(s, c);
   const store = s.buildings[0].door;
   if (c.job === 'forester') {
-    // Priority 1: replant depleted stumps (just like Banished).
+    // Priority 1: replant depleted stumps that aren't already growing saplings.
     let stumpIdx = -1, bestDist = Infinity;
     for (let k = 0; k < s.nodes.length; k++) {
       const n = s.nodes[k];
-      if (n.job !== 'lumberjack' || n.amount > 0 || n.holder !== null) continue;
+      if (n.job !== 'lumberjack' || n.amount > 0 || n.regrowAt > 0 || n.holder !== null) continue;
       const d = Math.abs(n.x - c.x) + Math.abs(n.y - c.y);
       if (d < bestDist) { bestDist = d; stumpIdx = k; }
     }
@@ -367,14 +370,18 @@ export function finishWork(s: Sim, c: Citizen) {
   if (c.job === 'forester') {
     if (c.node !== null) {
       const n = s.nodes[c.node];
-      if (n && n.job === 'lumberjack' && n.amount === 0) {
-        n.amount = JOBS.lumberjack.size; n.regrowAt = 0; c.xp += 2;
-        s.log.unshift({ id: ++s.noteId, tick: s.tick, text: `${c.name} replanted a tree`, at: { x: n.x, y: n.y } });
+      if (n && n.job === 'lumberjack' && n.amount === 0 && n.regrowAt === 0) {
+        n.regrowAt = s.tick + TREE_GROW_DAYS * DAY; c.xp += 2;
+        s.log.unshift({ id: ++s.noteId, tick: s.tick, text: `${c.name} planted a tree sapling (${TREE_GROW_DAYS}d to grow)`, at: { x: n.x, y: n.y } });
         if (s.log.length > 100) s.log.pop();
       }
       release(s, c);
-    } else if (isClearForTree(s, c.x, c.y) && s.nodes.filter(n => n.job === 'lumberjack').length < MAX_TREES) {
-      s.nodes.push({ x: c.x, y: c.y, job: 'lumberjack', amount: JOBS.lumberjack.size, holder: null, regrowAt: 0 });
+    } else if (
+      isClearForTree(s, c.x, c.y)
+      && s.nodes.filter(n => n.job === 'lumberjack').length < MAX_TREES
+      && s.nodes.filter(n => n.job === 'lumberjack' && n.regrowAt > 0).length < MAX_SAPLINGS
+    ) {
+      s.nodes.push({ x: c.x, y: c.y, job: 'lumberjack', amount: 0, holder: null, regrowAt: s.tick + TREE_GROW_DAYS * DAY });
       c.xp += 2;
     }
     if (s.treasury.coins >= 100) servicePay(s, c);
@@ -466,6 +473,7 @@ export function finishWork(s: Sim, c: Citizen) {
   }
   const n = s.nodes[c.node];
   c.carry++; c.xp++; s.produced[def.good]++;
-  if (!renewable(n.job) && --n.amount === 0) n.regrowAt = s.tick + 20 * DAY;
+  // Cut trees do not regrow naturally — only foresters can replant them as slow-growing saplings.
+  if (!renewable(n.job) && --n.amount === 0 && n.job !== 'lumberjack') n.regrowAt = s.tick + 20 * DAY;
   release(s, c);
 }

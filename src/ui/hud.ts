@@ -1,5 +1,6 @@
 import { h, render } from 'preact';
 import { date } from '../sim/clock';
+import { VERSION_LABEL } from '../shared/version';
 import type { Speed, Stock } from '../shared/types';
 let armed = 0;
 
@@ -23,7 +24,7 @@ export function drawHud(
       ...([0, 1, 3, 10] as Speed[]).map(s => button(s ? `${s}x` : '⏸', () => setSpeed(s), s === speed, s ? `Speed ${s}x` : 'Pause (Space)'))),
     button(Date.now() - armed < 4000 ? 'Confirm new map?' : 'New map',
       () => { if (Date.now() - armed < 4000) { armed = 0; newMap(); } else armed = Date.now(); }, undefined, 'Generate a new seeded map'),
-    h('span', { class: 'seed-badge' }, `#${seed}`),
+    h('span', { class: 'seed-badge', title: `Map seed #${seed} · Game version ${VERSION_LABEL}` }, `#${seed} · ${VERSION_LABEL}`),
     stock && h('span', { class: 'group resources' },
       ...(['food', 'wood', 'stone', 'tools'] as const).map(g =>
         h('span', { class: 'pill', title: BADGE[g].label },
