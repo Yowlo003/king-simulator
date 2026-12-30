@@ -4,7 +4,7 @@ Follows the finished Milestones 1 to 11. Each build is released and tested on it
 
 ## Build 1: Foundation
 - [x] Clean up the layered code (removed unused `src/ui/court.ts` and `src/ui/side.ts`, expanded typed worker commands/handlers).
-- [x] Keep long-game and old-save tests passing (save version 8 migrates v1–v7 forward; note `m10.test.ts` should be re-run when tuning long-term growth).
+- [x] Keep long-game and old-save tests passing (save version 13 migrates v1–v12 forward; note `m10.test.ts` should be re-run when tuning long-term growth).
 - Done when: all tests pass, the game behaves the same, and earlier saves load.
 
 ## Build 2: Interface
@@ -36,6 +36,12 @@ Follows the finished Milestones 1 to 11. Each build is released and tested on it
 - [x] Procedural medieval music, more SFX (decree, crime, battle), and forest/stone/water visual upgrades (baked woodland trees and rock outcrops, spread shoreline fishing spots, wave glints, seamless staggered rain).
 - [ ] Walking frames for custom citizen art (built-in pixel art already has 3-frame walk animation).
 - Done when: two games on different seeds feel noticeably different.
+
+## Wildlife
+- [x] Phase 1 — Ambient wildlife: `deer`, `rabbit`, and `boar` spawning deterministically, wandering/grazing near home clearings, fleeing citizens, seasonal breeding (paused in Winter), built-in pixel art, click-to-inspect, and save migration `v11 → v12`.
+- [x] Phase 2 — Hunting economy: `hunting_lodge` building (3×3, 15 wood, 5 stone, Lv.2 upgradeable) and `hunter` job (`2/3` slots) that hunts prey and delivers food with exact conservation.
+- [x] Phase 3 — Predators (`wolf` / guard deterrence): `wolf` predators stalking wild/unguarded prey, lightly frightening/injuring unprotected citizens (non-fatal floor), `wolves` warning alert near town, and deterrence by `guard`, `soldier`, `hunter`, and security buildings.
+- [x] Phase 4 — Domestic livestock: `pasture` building (3×3, 15 wood, Lv.2 upgradeable), `shepherd` job (`2/3` slots), renewable `sheep` and `cow` herds breeding year-round, built-in pixel art, inspector/dashboard views, and save migration `v12 → v13`.
 
 ## Order
 Builds 1 to 5.

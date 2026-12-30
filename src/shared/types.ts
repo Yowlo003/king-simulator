@@ -102,7 +102,7 @@ export type Command =
 export type Pos = { x: number; y: number };
 export type BuildingType =
   | 'house' | 'warehouse' | 'school' | 'guardpost'
-  | 'farm' | 'mine' | 'workshop' | 'market' | 'well' | 'granary' | 'jail' | 'barracks' | 'training_ground' | 'forester_lodge' | 'mason';
+  | 'farm' | 'mine' | 'workshop' | 'market' | 'well' | 'granary' | 'jail' | 'barracks' | 'training_ground' | 'forester_lodge' | 'mason' | 'hunting_lodge' | 'pasture';
 export type Building = Pos & {
   type: BuildingType; w: number; h: number; door: Pos;
   level?: number;
@@ -111,8 +111,14 @@ export type Building = Pos & {
 export type Goal = 'EAT' | 'SLEEP' | 'WORK' | 'FORAGE' | 'IDLE';
 export type Good = 'food' | 'wood' | 'stone' | 'tools';
 export type Stock = Record<Good, number>;
-export type Job = 'farmer' | 'fisherman' | 'lumberjack' | 'miner' | 'quarrier' | 'builder' | 'guard' | 'teacher' | 'merchant' | 'crafter' | 'forester' | 'mason' | 'forager' | 'soldier';
+export type Job = 'farmer' | 'fisherman' | 'lumberjack' | 'miner' | 'quarrier' | 'builder' | 'guard' | 'teacher' | 'merchant' | 'crafter' | 'forester' | 'mason' | 'hunter' | 'shepherd' | 'forager' | 'soldier';
 export type Node = Pos & { job: Job; amount: number; holder: number | null; regrowAt: number };
+export type AnimalKind = 'deer' | 'rabbit' | 'boar' | 'wolf' | 'sheep' | 'cow';
+export type AnimalState = 'graze' | 'roam' | 'flee' | 'hunt' | 'tended';
+export type Animal = Pos & {
+  id: number; kind: AnimalKind; alive: boolean; state: AnimalState;
+  food: number; homeX: number; homeY: number; holder: number | null;
+};
 export type Citizen = Pos & {
   id: number; name: string; alive: boolean; hunger: number; energy: number; health: number;
   home: number | null; goal: Goal | null; reason: string; path: Pos[]; walk: number; busy: number;
@@ -131,6 +137,6 @@ export type FromSim =
   | {
     type: 'CLOCK'; tick: number; speed: Speed; citizens: Citizen[]; stock: Stock;
     pantries: Record<number, number>; roads: number[];
-    nodes: Node[]; buildings: Building[]; treasury: number; foodPrice: number;
+    nodes: Node[]; animals?: Animal[]; buildings: Building[]; treasury: number; foodPrice: number;
     toolPrice: number; court: Court; log: Note[]; alerts: Alert[];
   };

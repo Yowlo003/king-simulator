@@ -11,7 +11,7 @@ export const economy = () => ({
   treasury: { coins: 1000 }, market: { coins: 500 },
   firms: {
     soldier: { coins: 0 }, guard: { coins: 0 }, teacher: { coins: 0 }, merchant: { coins: 0 },
-    crafter: { coins: 0 }, forester: { coins: 0 }, mason: { coins: 0 }, forager: { coins: 0 }, quarrier: { coins: 0 },
+    crafter: { coins: 0 }, forester: { coins: 0 }, mason: { coins: 0 }, hunter: { coins: 0 }, shepherd: { coins: 0 }, forager: { coins: 0 }, quarrier: { coins: 0 },
     farmer: { coins: 50 }, fisherman: { coins: 50 }, lumberjack: { coins: 50 }, miner: { coins: 50 }, builder: { coins: 0 },
   },
   price: { ...BASE },

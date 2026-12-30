@@ -5,6 +5,7 @@ import { planBuild, finishBuild } from './build';
 import { sell, servicePay } from './economy';
 import { active } from './government';
 import { workTicks } from './society';
+import { isDomestic } from './wildlife';
 import type { Sim } from './sim';
 import type { startWorld } from './settle';
 type Def = { good: Good; ticks: number; slots: number; size: number; sites: number; cap: number };
@@ -21,6 +22,8 @@ export const JOBS: Record<Job, Def> = {
   crafter: { good: 'tools', ticks: 75, slots: 2, size: 0, sites: 0, cap: 15 },
   forester: { good: 'wood', ticks: 60, slots: 2, size: 0, sites: 0, cap: Infinity },
   mason: { good: 'stone', ticks: 70, slots: 2, size: 0, sites: 0, cap: Infinity },
+  hunter: { good: 'food', ticks: 75, slots: 2, size: 0, sites: 0, cap: 600 },
+  shepherd: { good: 'food', ticks: 70, slots: 2, size: 0, sites: 0, cap: 600 },
   forager: { good: 'food', ticks: 90, slots: 6, size: 0, sites: 0, cap: 600 },
   soldier: { good: 'wood', ticks: 60, slots: 0, size: 0, sites: 0, cap: Infinity },
 };
@@ -31,7 +34,7 @@ export function makeNodes(w: ReturnType<typeof startWorld>): Node[] {
   const start = w.buildings[0].door.y * SIZE + w.buildings[0].door.x;
   const order = [start], seen = new Set(order), nodes: Node[] = [];
   const count: Record<Job, number> = {
-    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, forager: 0, soldier: 0,
+    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, hunter: 0, shepherd: 0, forager: 0, soldier: 0,
   };
   const doors = new Set(w.buildings.map(b => b.door.y * SIZE + b.door.x));
   const beside = (i: number, t: number) => {
@@ -80,10 +83,12 @@ export const post = (s: Sim, j: Job | null) =>
   : j === 'quarrier' ? s.buildings.find(b => !b.site && b.type === 'mine')
   : j === 'mason' ? s.buildings.find(b => !b.site && b.type === 'mason')
   : j === 'forester' ? s.buildings.find(b => !b.site && b.type === 'forester_lodge')
+  : j === 'hunter' ? s.buildings.find(b => !b.site && b.type === 'hunting_lodge')
+  : j === 'shepherd' ? s.buildings.find(b => !b.site && b.type === 'pasture')
   : (j === 'guard' || j === 'teacher') ? s.buildings.find(b => !b.site && b.type === (j === 'guard' ? 'guardpost' : 'school'))
   : undefined;
 export const slots = (s: Sim, j: Job) => {
-  if ((j === 'guard' || j === 'teacher' || j === 'merchant' || j === 'crafter' || j === 'quarrier' || j === 'mason') && !post(s, j)) return 0;
+  if ((j === 'guard' || j === 'teacher' || j === 'merchant' || j === 'crafter' || j === 'quarrier' || j === 'mason' || j === 'hunter' || j === 'shepherd') && !post(s, j)) return 0;
   const extra = Math.max(0, s.citizens.filter(c => c.alive).length - 25);
   const scale = j === 'farmer' ? Math.floor(extra / 2)
     : j === 'fisherman' || j === 'lumberjack' || j === 'builder' ? Math.floor(extra / 10)
@@ -92,11 +97,15 @@ export const slots = (s: Sim, j: Job) => {
   const farmB = s.buildings.find(b => !b.site && b.type === 'farm');
   const mineB = s.buildings.find(b => !b.site && b.type === 'mine');
   const lodgeB = s.buildings.find(b => !b.site && b.type === 'forester_lodge');
+  const huntB = s.buildings.find(b => !b.site && b.type === 'hunting_lodge');
+  const pastureB = s.buildings.find(b => !b.site && b.type === 'pasture');
   const masonB = s.buildings.find(b => !b.site && b.type === 'mason');
   const bldgBonus = j === 'farmer' && farmB ? ((farmB.level ?? 1) >= 2 ? 5 : 3)
     : j === 'miner' && mineB ? ((mineB.level ?? 1) >= 2 ? 3 : 2)
     : j === 'quarrier' && mineB && (mineB.level ?? 1) >= 2 ? 1
     : j === 'forester' && lodgeB ? ((lodgeB.level ?? 1) >= 2 ? 2 : 1)
+    : j === 'hunter' && huntB && (huntB.level ?? 1) >= 2 ? 1
+    : j === 'shepherd' && pastureB && (pastureB.level ?? 1) >= 2 ? 1
     : j === 'mason' && masonB && (masonB.level ?? 1) >= 2 ? 1
     : 0;
   const decreeBonus = j === 'builder' && active(s, 'housing') ? 3 : j === 'farmer' && active(s, 'food') ? 2 : 0;
@@ -121,8 +130,9 @@ export function hire(s: Sim) {
 }
 export function release(s: Sim, c: Citizen) {
   if (!c.alive && c.haul) { s.stock[c.haul.good] += c.haul.qty; c.haul = null; }
-  if (c.node !== null) s.nodes[c.node].holder = null;
+  if (c.node !== null && s.nodes[c.node]) s.nodes[c.node].holder = null;
   c.node = null;
+  if (s.animals) for (const a of s.animals) if (a.holder === c.id) a.holder = null;
 }
 const MAX_TREES = 120;
 const isClearForTree = (s: Sim, x: number, y: number) => {
@@ -246,6 +256,48 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
     }
     return { target: ws?.door ?? store, ticks: 40, why: (s.stock.tools ?? 0) >= JOBS.crafter.cap ? 'Tool store is full' : 'Waiting for wood and stone' };
   }
+  if (c.job === 'hunter') {
+    const lodge = post(s, 'hunter');
+    const cap = capacity(s, 'hunter');
+    if (c.carry >= 3 || !shift(s.tick) || (c.carry > 0 && s.stock.food >= cap)) {
+      return { target: store, ticks: 5, why: c.carry ? 'Delivering game meat to the warehouse' : 'Food storage is full' };
+    }
+    if (s.stock.food < cap && s.animals?.length) {
+      let best = null, bestDist = Infinity;
+      for (const a of s.animals) {
+        if (!a.alive || a.holder !== null || isDomestic(a.kind)) continue;
+        const d = Math.abs(a.x - c.x) + Math.abs(a.y - c.y);
+        if (d < bestDist) { bestDist = d; best = a; }
+      }
+      if (best) {
+        best.holder = c.id;
+        const ticks = lodge && (lodge.level ?? 1) >= 2 ? 55 : JOBS.hunter.ticks;
+        return { target: { x: best.x, y: best.y }, ticks: workTicks(s, c, ticks), why: `Hunting ${best.kind} for food` };
+      }
+    }
+    return { target: lodge?.door ?? store, ticks: 40, why: !lodge ? 'Waiting for a hunting lodge' : s.stock.food >= cap ? 'Food storage is full' : 'Tracking wildlife' };
+  }
+  if (c.job === 'shepherd') {
+    const pasture = post(s, 'shepherd');
+    const cap = capacity(s, 'shepherd');
+    if (c.carry >= 4 || !shift(s.tick) || (c.carry > 0 && s.stock.food >= cap)) {
+      return { target: store, ticks: 5, why: c.carry ? 'Delivering milk and wool to the warehouse' : 'Food storage is full' };
+    }
+    if (pasture && s.stock.food < cap && s.animals?.length) {
+      let best = null, bestDist = Infinity;
+      for (const a of s.animals) {
+        if (!a.alive || a.holder !== null || !isDomestic(a.kind)) continue;
+        const d = Math.abs(a.x - c.x) + Math.abs(a.y - c.y);
+        if (d < bestDist) { bestDist = d; best = a; }
+      }
+      if (best) {
+        best.holder = c.id;
+        const ticks = (pasture.level ?? 1) >= 2 ? 50 : JOBS.shepherd.ticks;
+        return { target: { x: best.x, y: best.y }, ticks: workTicks(s, c, ticks), why: `Tending ${best.kind} at the pasture` };
+      }
+    }
+    return { target: pasture?.door ?? store, ticks: 40, why: !pasture ? 'Waiting for a pasture' : s.stock.food >= cap ? 'Food storage is full' : 'Watching the pasture' };
+  }
   if (c.job === 'forager') {
     const cap = capacity(s, 'forager');
     if (c.carry >= 5 || !shift(s.tick) || s.stock.food >= cap) {
@@ -344,6 +396,34 @@ export function finishWork(s: Sim, c: Citizen) {
       s.stock.tools = (s.stock.tools ?? 0) + 1;
       s.produced.tools = (s.produced.tools ?? 0) + 1;
       if (s.treasury.coins >= 100) servicePay(s, c);
+    }
+    return;
+  }
+  if (c.job === 'hunter') {
+    if (c.x === door.x && c.y === door.y && c.carry > 0) { sell(s, c, 'food'); return; }
+    const prey = s.animals?.find(a => a.alive && a.holder === c.id);
+    if (prey) {
+      prey.alive = false;
+      prey.holder = null;
+      c.carry += prey.food;
+      c.xp += 2;
+      s.produced.food += prey.food;
+      if (prey.kind !== 'rabbit') {
+        s.log.unshift({ id: ++s.noteId, tick: s.tick, text: `${c.name} hunted a ${prey.kind} (+${prey.food} food)`, at: { x: prey.x, y: prey.y } });
+        if (s.log.length > 100) s.log.pop();
+      }
+    }
+    return;
+  }
+  if (c.job === 'shepherd') {
+    if (c.x === door.x && c.y === door.y && c.carry > 0) { sell(s, c, 'food'); return; }
+    const stockAnimal = s.animals?.find(a => a.alive && isDomestic(a.kind) && a.holder === c.id);
+    if (stockAnimal) {
+      stockAnimal.holder = null;
+      stockAnimal.state = 'graze';
+      c.carry += stockAnimal.food;
+      c.xp += 2;
+      s.produced.food += stockAnimal.food;
     }
     return;
   }

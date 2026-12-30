@@ -3,6 +3,7 @@ import { makeGrid } from './path';
 import { connectRoad } from './settle';
 import { pay, builderPay, fund } from './economy';
 import { hire } from './jobs';
+import { spawnLivestockAt } from './wildlife';
 import type { Sim } from './sim';
 export const COST = { wood: 20, stone: 5 }, WORK = 600, BEDS = 4;
 const GOODS = ['wood', 'stone'] as const;
@@ -18,6 +19,8 @@ export const BUILDING_COST: Partial<Record<BuildingType, { wood: number; stone: 
   barracks: { wood: 20, stone: 5, work: 600, w: 3, h: 3 },
   training_ground: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
   forester_lodge: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
+  hunting_lodge: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
+  pasture: { wood: 15, stone: 0, work: 420, w: 3, h: 3 },
   mason: { wood: 15, stone: 10, work: 480, w: 3, h: 3 },
   farm: { wood: 15, stone: 0, work: 480, w: 3, h: 3 },
   mine: { wood: 20, stone: 0, work: 540, w: 3, h: 3 },
@@ -98,6 +101,8 @@ export function govern(s: Sim) {
     : !has('farm') && s.stock.wood >= 15 && (s.stock.food < folk.length * 15 || folk.length >= 28 || s.decrees.some(d => d.kind === 'food' && (d.state === 'Active' || d.state === 'Blocked'))) ? 'farm'
     : !has('mine') && s.stock.wood >= 20 && (s.stock.stone < 12 || folk.length >= 28) ? 'mine'
     : !has('forester_lodge') && s.stock.wood >= 15 && s.stock.stone >= 5 && folk.some(c => c.job === 'forester') ? 'forester_lodge'
+    : !has('hunting_lodge') && s.stock.wood >= 15 && s.stock.stone >= 5 && (s.animals?.some(a => a.alive) ?? false) && (s.stock.food < folk.length * 16 || folk.length >= 26) ? 'hunting_lodge'
+    : !has('pasture') && s.stock.wood >= 15 && (s.stock.food < folk.length * 18 || folk.length >= 26) ? 'pasture'
     : !has('mason') && s.stock.wood >= 15 && s.stock.stone >= 10 && folk.length >= 28 ? 'mason'
     : s.stock.wood >= 25 && s.stock.stone >= 10 && s.treasury.coins >= 200 ? (
       !has('market') ? 'market'
@@ -110,7 +115,7 @@ export function govern(s: Sim) {
     ) : null;
   if (!type) return;
   const spec = BUILDING_COST[type] ?? { w: 3, h: 3 };
-  const prefer = type === 'farm' ? 4 : type === 'mine' || type === 'mason' ? 3 : type === 'forester_lodge' ? 2 : undefined;
+  const prefer = type === 'farm' || type === 'pasture' ? 4 : type === 'mine' || type === 'mason' ? 3 : type === 'forester_lodge' || type === 'hunting_lodge' ? 2 : undefined;
   const spot = findSite(s, spec.w, spec.h, prefer);
   if (!spot) return;
   s.grid = spot.grid;
@@ -124,7 +129,7 @@ export function govern(s: Sim) {
 export function upgradeBuilding(s: Sim, index: number) {
   const b = s.buildings[index];
   if (!b || b.site || (b.level ?? 1) >= 2) return;
-  if (!['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'mason'].includes(b.type)) return;
+  if (!['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'mason'].includes(b.type)) return;
   const wood = 10, stone = 5, coins = wood * s.price.wood + stone * s.price.stone;
   if (s.stock.wood < wood || s.stock.stone < stone || s.treasury.coins < coins) return;
   if (!pay(s, s.treasury, s.market, coins, 'upgrade')) return;
@@ -206,6 +211,7 @@ export function finishBuild(s: Sim, c: Citizen) {
   for (const g of GOODS) s.used[g] += need[g];
   delete b.site;
   s.roads = connectRoad(s.roads ?? [], b.door, store);
+  if (b.type === 'pasture') spawnLivestockAt(s, b);
   if (b.type !== 'house') { hire(s); return; }
   const index = s.buildings.indexOf(b);
   s.citizens.filter(o => o.alive && o.home === null).slice(0, BEDS).forEach(o => { o.home = index; });

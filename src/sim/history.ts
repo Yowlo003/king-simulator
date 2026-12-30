@@ -63,4 +63,9 @@ export function chronicle(s: Sim) {
   rule('disaster', !!s.disaster, !s.disaster,
     s.disaster ? `Disaster (${s.disaster.state}): ${s.disaster.kind} (${s.disaster.daysLeft}d left).` : '',
     s.disaster ? { x: s.disaster.x, y: s.disaster.y } : store, 'critical');
+  const nearWolf = s.animals?.find(a => a.alive && a.kind === 'wolf' && Math.abs(a.x - store.x) + Math.abs(a.y - store.y) <= 10);
+  const clearWolves = !s.animals?.some(a => a.alive && a.kind === 'wolf' && Math.abs(a.x - store.x) + Math.abs(a.y - store.y) <= 14);
+  rule('wolves', !!nearWolf, clearWolves,
+    nearWolf ? 'A wolf was spotted near town! Guards, soldiers, and hunters will drive it off.' : '',
+    nearWolf ? { x: nearWolf.x, y: nearWolf.y } : store, 'warning');
 }

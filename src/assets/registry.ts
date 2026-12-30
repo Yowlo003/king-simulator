@@ -8,8 +8,9 @@ const shape = (id: string): AssetDef => ({
 const sound = (id: string): AssetDef => ({ ...shape(id), path: `${base}assets/audio/${id.replace(/\./g, '_')}.ogg` });
 export const registry: AssetDef[] = [
   ...['sfx.ui.click', 'sfx.ui.alert', 'sfx.building.complete', 'sfx.ui.decree', 'sfx.crime', 'sfx.battle', 'ambience.birds', 'music.peace'].map(sound),
-  ...['farmer', 'fisherman', 'lumberjack', 'miner', 'quarrier', 'builder', 'guard', 'teacher', 'merchant', 'crafter', 'forester', 'mason', 'forager', 'soldier', 'none'].map(j => shape(`citizen.${j}`)),
-  ...['house', 'warehouse', 'school', 'guardpost', 'market', 'workshop', 'well', 'granary', 'jail', 'barracks', 'training_ground', 'forester_lodge', 'mason', 'farm', 'mine'].map(b => shape(`building.${b}`)),
+  ...['farmer', 'fisherman', 'lumberjack', 'miner', 'quarrier', 'builder', 'guard', 'teacher', 'merchant', 'crafter', 'forester', 'mason', 'hunter', 'shepherd', 'forager', 'soldier', 'none'].map(j => shape(`citizen.${j}`)),
+  ...['house', 'warehouse', 'school', 'guardpost', 'market', 'workshop', 'well', 'granary', 'jail', 'barracks', 'training_ground', 'forester_lodge', 'hunting_lodge', 'pasture', 'mason', 'farm', 'mine'].map(b => shape(`building.${b}`)),
+  ...['deer', 'rabbit', 'boar', 'wolf', 'sheep', 'cow'].map(a => shape(`animal.${a}`)),
   ...['construction.foundation', 'construction.frame',
     'vegetation.tree', 'vegetation.stump', 'site.farmer', 'site.fisherman', 'site.miner'].map(shape),
   terrain('grass', 0x7d9a4e), terrain('water', 0x3d7389), terrain('forest', 0x3f6b3a),

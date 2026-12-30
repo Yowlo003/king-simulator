@@ -4,7 +4,7 @@ import { paintGround } from './ground';
 import { builtIn, people } from './sprites';
 import { registry } from '../assets/registry';
 import { loadAsset } from '../assets/loader';
-import { SIZE, TERRAIN, TILE, type Building, type Citizen, type Disaster, type Node } from '../shared/types';
+import { SIZE, TERRAIN, TILE, type Animal, type Building, type Citizen, type Disaster, type Node } from '../shared/types';
 
 const image = (path: string) => new Promise<Texture>((ok, fail) => {
   const img = new Image();
@@ -13,7 +13,7 @@ const image = (path: string) => new Promise<Texture>((ok, fail) => {
   img.src = path;
 });
 
-export async function createMapView(select: (id: number | null, tile: { x: number; y: number }) => void) {
+export async function createMapView(select: (id: number | null, tile: { x: number; y: number }, animalId?: number | null) => void) {
   const app = new Application();
   await app.init({ resizeTo: window, background: 0x14232b });
   document.body.appendChild(app.canvas);
@@ -41,7 +41,16 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
       const dist = Math.hypot(d.g.x - p.x, d.g.y - p.y);
       if (dist < near) { near = dist; best = id; }
     }
-    select(best, { x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE) });
+    let bestAnimal: number | null = null;
+    if (best === null) {
+      let aNear = TILE * 0.9;
+      for (const [id, a] of critters) {
+        if (!a.g.visible) continue;
+        const dist = Math.hypot(a.g.x - p.x, a.g.y - p.y);
+        if (dist < aNear) { aNear = dist; bestAnimal = id; }
+      }
+    }
+    select(best, { x: Math.floor(p.x / TILE), y: Math.floor(p.y / TILE) }, bestAnimal);
   });
 
   const roadLayer = new Graphics();
@@ -49,6 +58,7 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
   const disasterGfx = new Graphics();
 
   const dots = new Map<number, { g: Sprite; x: number; y: number; job: string; child: boolean; face: number }>();
+  const critters = new Map<number, { g: Sprite; x: number; y: number; kind: string; face: number }>();
   app.ticker.add(t => {
     const k = Math.min(1, t.deltaMS / 100);
     for (const d of dots.values()) {
@@ -65,13 +75,21 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
       d.g.height = height; d.g.width = height * 0.72;
       d.g.scale.x = Math.abs(d.g.scale.x) * d.face;
     }
+    for (const a of critters.values()) {
+      const dx = a.x - a.g.x, dy = a.y - a.g.y;
+      a.g.x += dx * k; a.g.y += dy * k;
+      if (Math.abs(dx) > 1) a.face = Math.sign(dx);
+      const size = a.kind === 'rabbit' ? 16 : a.kind === 'sheep' ? 18 : a.kind === 'boar' ? 22 : a.kind === 'wolf' ? 24 : 26;
+      a.g.width = size; a.g.height = size;
+      a.g.scale.x = Math.abs(a.g.scale.x) * a.face;
+    }
   });
   const marks: { g: Graphics; full: boolean }[] = [];
   let curMap: Uint8Array | null = null;
   const COLOR: Record<string, number> = {
     farmer: 0xe3c04a, fisherman: 0x6fc3df, lumberjack: 0x2f8f4e, miner: 0xb9b9c4, quarrier: 0x6d6a75,
     builder: 0xe8793a, guard: 0xc0392b, teacher: 0x9b6bd0, merchant: 0xd49a2a,
-    crafter: 0xa86b3a, forester: 0x1e6b3a, mason: 0xa5a8b0, forager: 0x6ea35a, soldier: 0x34495e,
+    crafter: 0xa86b3a, forester: 0x1e6b3a, mason: 0xa5a8b0, hunter: 0x7a4b2a, shepherd: 0xc9a66b, forager: 0x6ea35a, soldier: 0x34495e,
   };
   const waterOffset = (x: number, y: number) => {
     if (!curMap) return { dx: 0, dy: 0 };
@@ -161,6 +179,7 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
     curMap = map;
     houses.length = 0;
     dots.clear();
+    critters.clear();
     marks.length = 0;
     roadKey = -1;
     world.removeChildren().forEach(ch => { if (ch !== roadLayer && ch !== disasterGfx) ch.destroy(); });
@@ -204,5 +223,25 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
       h: innerHeight / (TILE * s),
     };
   };
-  return { focus, drawMap, drawCitizens, drawNodes, drawBuildings, drawRoads, drawDisaster, getViewport };
+  const drawAnimals = (list: Animal[]) => {
+    const seen = new Set<number>();
+    for (const a of list) {
+      seen.add(a.id);
+      const x = (a.x + 0.5) * TILE, y = (a.y + 0.5) * TILE;
+      let c = critters.get(a.id);
+      if (!c) {
+        const tex = art[`animal.${a.kind}`] ?? drawn[`animal.${a.kind}`];
+        const g = new Sprite(tex);
+        g.anchor.set(0.5, 0.75);
+        g.position.set(x, y);
+        world.addChild(g);
+        critters.set(a.id, c = { g, x, y, kind: a.kind, face: 1 });
+      }
+      c.x = x; c.y = y; c.g.visible = a.alive;
+    }
+    for (const [id, c] of critters) {
+      if (!seen.has(id)) { c.g.destroy(); critters.delete(id); }
+    }
+  };
+  return { focus, drawMap, drawCitizens, drawAnimals, drawNodes, drawBuildings, drawRoads, drawDisaster, getViewport };
 }

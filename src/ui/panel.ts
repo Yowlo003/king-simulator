@@ -3,11 +3,11 @@ import { factors } from '../shared/happiness';
 import { date } from '../sim/clock';
 import { showToast } from './toast';
 import type {
-  ArmyPosture, Building, Citizen, Command, Deal, DecreeKind, DecreePriority,
+  Animal, ArmyPosture, Building, Citizen, Command, Deal, DecreeKind, DecreePriority,
   FromSim, HistoryPoint, Kingdom, Node, Office, Pos, SuccessionLaw, TheftPenalty,
 } from '../shared/types';
 type Props = {
-  who?: Citizen; building: Building | null; buildingIndex: number; node: Node | null;
+  who?: Citizen; animal?: Animal; building: Building | null; buildingIndex: number; node: Node | null;
   data: Extract<FromSim, { type: 'CLOCK' }>; send: (c: Command) => void;
   pick: (id: number) => void; go: (p: Pos) => void; close: () => void;
 };
@@ -42,10 +42,11 @@ const sparkline = (pts: HistoryPoint[], pick: (p: HistoryPoint) => number, color
     h('small', null, `min ${min}${unit} · max ${max}${unit}`));
 };
 
-export function drawPanel({ who, building, buildingIndex, node, data, send, pick, go, close }: Props) {
+export function drawPanel({ who, animal, building, buildingIndex, node, data, send, pick, go, close }: Props) {
   const { court, citizens, stock } = data;
   const living = citizens.filter(c => c.alive);
-  const selection = who ? `c${who.id}` : building ? `b${building.x},${building.y}` : node ? `n${node.x},${node.y}` : '';
+  const livingAnimals = (data.animals ?? []).filter(a => a.alive);
+  const selection = who ? `c${who.id}` : animal ? `a${animal.id}` : building ? `b${building.x},${building.y}` : node ? `n${node.x},${node.y}` : '';
   if (selection && selection !== shown) { tab = 'Citizens'; open = true; }
   shown = selection;
   const event = court.event;
@@ -92,6 +93,8 @@ export function drawPanel({ who, building, buildingIndex, node, data, send, pick
         stage.failDays > 0 ? h('small', null, `Warning: failing requirements for ${stage.failDays}/40 days`) : null),
       title('Council Report'),
       line(`Est. food: ${court.report.estimatedFood} · Est. wood: ${court.report.estimatedWood}`),
+      line(`Wildlife: ${livingAnimals.filter(a => a.kind !== 'sheep' && a.kind !== 'cow').length} (${livingAnimals.filter(a => a.kind === 'deer').length} deer, ${livingAnimals.filter(a => a.kind === 'rabbit').length} rabbits, ${livingAnimals.filter(a => a.kind === 'boar').length} boars, ${livingAnimals.filter(a => a.kind === 'wolf').length} wolves)`),
+      line(`Livestock: ${livingAnimals.filter(a => a.kind === 'sheep' || a.kind === 'cow').length} (${livingAnimals.filter(a => a.kind === 'sheep').length} sheep, ${livingAnimals.filter(a => a.kind === 'cow').length} cows)`),
       h('small', null, `Report delay: ${court.report.delayDays}d · Accuracy ±${court.report.errorPct}%`),
       title(`Treasury Ledger (+${totalIn} / -${totalOut})`),
       h('div', { class: 'ledger-grid' },
@@ -134,9 +137,25 @@ export function drawPanel({ who, building, buildingIndex, node, data, send, pick
         ...recent.map(n => h('small', null, `Y${date(n.tick).year} ${date(n.tick).season} ${date(n.tick).day}: ${n.text}`)),
       ];
     }
+    if (animal) {
+      const holder = animal.holder !== null ? citizens[animal.holder] : null;
+      const cap = animal.kind[0].toUpperCase() + animal.kind.slice(1);
+      const domestic = animal.kind === 'sheep' || animal.kind === 'cow';
+      const predator = animal.kind === 'wolf';
+      const kindLabel = domestic ? 'livestock' : predator ? 'predator' : 'wildlife';
+      return [
+        h('button', { onClick: close }, 'Back to list (Esc)'),
+        title(`${cap} (${kindLabel})${animal.alive ? '' : ' (dead)'}`),
+        line(animal.alive ? `State: ${animal.state}` : 'No longer living'),
+        line(`Location: (${animal.x}, ${animal.y}) · Home: (${animal.homeX}, ${animal.homeY})`),
+        line(domestic ? `Yield per tend: ${animal.food} food (renewable)` : `Food yield: ${animal.food}`),
+        predator ? line('Deterred by guards, soldiers, and hunters') : null,
+        holder ? line(`${domestic ? 'Tended by' : 'Tracked by'}: ${holder.name}`) : line(domestic ? 'Not currently tended' : 'Not being hunted'),
+      ];
+    }
     if (building) {
       const residents = living.filter(z => z.home === buildingIndex);
-      const canUpgrade = !building.site && (building.level ?? 1) < 2 && ['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'mason'].includes(building.type);
+      const canUpgrade = !building.site && (building.level ?? 1) < 2 && ['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'mason'].includes(building.type);
       const upCost = 10 * 3 + 5 * 5;
       const label = building.type.replace(/_/g, ' ');
       return [
@@ -156,6 +175,10 @@ export function drawPanel({ who, building, buildingIndex, node, data, send, pick
                 ? [line(`Unlimited stone source · +${(building.level ?? 1) >= 2 ? 35 : 20}% speed · +${(building.level ?? 1) >= 2 ? 3 : 2} quarrier & +${(building.level ?? 1) >= 2 ? 3 : 2} miner slots`), ...living.filter(z => z.job === 'quarrier' || z.job === 'miner').map(person)]
                 : building.type === 'forester_lodge'
                 ? [line(`Planting speed: +${(building.level ?? 1) >= 2 ? 45 : 25}% · +${(building.level ?? 1) >= 2 ? 2 : 1} forester slots`), ...living.filter(z => z.job === 'forester').map(person)]
+              : building.type === 'hunting_lodge'
+                ? [line(`Hunts deer (3), boars (4), rabbits (1), wolves (2) · ${(building.level ?? 1) >= 2 ? '3' : '2'} hunter slots`), ...living.filter(z => z.job === 'hunter').map(person)]
+              : building.type === 'pasture'
+                ? [line(`Herd cap: ${(building.level ?? 1) >= 2 ? '6 sheep, 4 cows' : '4 sheep, 2 cows'} · ${(building.level ?? 1) >= 2 ? '3' : '2'} shepherd slots`), ...living.filter(z => z.job === 'shepherd').map(person)]
               : building.type === 'mason'
                 ? [line(`Construction speed: +${(building.level ?? 1) >= 2 ? 45 : 25}% · ${((building.level ?? 1) >= 2 ? 3 : 2)} mason slots`), ...living.filter(z => z.job === 'mason').map(person)]
               : building.type === 'training_ground'

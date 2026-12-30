@@ -60,7 +60,7 @@ function report() {
   send({
     type: 'CLOCK', tick: sim.tick, speed, citizens: sim.citizens, stock: sim.stock,
     pantries: sim.pantries ?? {}, roads: sim.roads ?? [],
-    nodes: sim.nodes, buildings: sim.buildings, treasury: sim.treasury.coins,
+    nodes: sim.nodes, animals: sim.animals ?? [], buildings: sim.buildings, treasury: sim.treasury.coins,
     foodPrice: sim.price.food, toolPrice: sim.price.tools ?? 12,
     court: court(sim), log: sim.log, alerts: sim.alerts,
   });

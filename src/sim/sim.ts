@@ -6,6 +6,7 @@ import { history, chronicle, recordSeries } from './history';
 import { society, dailySociety, onStrike } from './society';
 import { dynasty, dailyDynasty } from './dynasty';
 import { realm, dailyRealm } from './realm';
+import { makeWildlife, dailyWildlife, updateWildlife } from './wildlife';
 import { dailyEvent } from './events';
 import { dailyGoals } from './goals';
 import { DAY } from './clock';
@@ -29,6 +30,7 @@ export function createSim(seed: number, population = 25, mode: GameMode = 'kingd
   }));
   return {
     ...econ, ...government(), ...history(), ...society(), ...dynasty(), ...realm(),
+    ...makeWildlife(seed, world),
     event: null as { key: string; until: number } | null,
     goals: [] as string[], seed, tick: 0, citizens, ...world, nodes: makeNodes(world),
     stock: { food: startFood, wood: 40, stone: 30, tools: 0 },
@@ -82,8 +84,9 @@ export function step(s: Sim) {
   s.tick++;
   const pathStats = { expansions: 0 };
   if (s.tick % DAY === 1) {
-    dailyMoney(s); govern(s); dailyCourt(s); dailySociety(s); dailyDynasty(s); dailyRealm(s); dailyEvent(s); dailyGoals(s); recordSeries(s);
+    dailyMoney(s); govern(s); dailyCourt(s); dailySociety(s); dailyDynasty(s); dailyWildlife(s); dailyRealm(s); dailyEvent(s); dailyGoals(s); recordSeries(s);
   }
+  updateWildlife(s);
   if (s.tick % 60 === 0) reviewDecrees(s);
   if (s.tick % 10 === 0) chronicle(s); // keeps alert text in step with the top bar
   if (s.tick % 60 === 1) hire(s);

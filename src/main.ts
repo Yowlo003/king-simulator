@@ -13,6 +13,7 @@ import { drawHud } from './ui/hud';
 import type { Command, FromSim, Speed } from './shared/types';
 
 let selected: number | null = null;
+let selectedAnimal: number | null = null;
 let building: Building | null = null;
 let buildingIndex = -1;
 let node: Node | null = null;
@@ -21,9 +22,10 @@ let nodesList: Node[] = [];
 let hasSave = false;
 readSave().then(d => { hasSave = !!d; }).catch(() => {});
 
-const view = await createMapView((id, p) => {
+const view = await createMapView((id, p, animalId) => {
   selected = id;
-  if (id === null) {
+  selectedAnimal = id === null && animalId != null ? animalId : null;
+  if (id === null && selectedAnimal === null) {
     buildingIndex = list.findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
     building = buildingIndex >= 0 ? list[buildingIndex] : null;
     node = building ? null : nodesList.find(n => n.x === p.x && n.y === p.y) ?? null;
@@ -60,13 +62,14 @@ worker.onmessage = ({ data }: MessageEvent<FromSim>) => {
     return;
   }
   if (data.type === 'MAP') {
-    seed = data.seed; selected = null; building = null; buildingIndex = -1; node = null;
+    seed = data.seed; selected = null; selectedAnimal = null; building = null; buildingIndex = -1; node = null;
     view.drawMap(data.map, data.buildings, data.roads ?? [], data.nodes ?? []);
     minimap.setMap(data.map);
     return;
   }
   speed = data.speed;
   view.drawCitizens(data.citizens);
+  view.drawAnimals(data.animals ?? []);
   view.drawNodes(data.nodes);
   view.drawBuildings(data.buildings);
   view.drawRoads(data.roads);
@@ -94,9 +97,11 @@ worker.onmessage = ({ data }: MessageEvent<FromSim>) => {
   lastLogId = data.log[0]?.id ?? lastLogId;
 
   drawPanel({
-    who: data.citizens.find(z => z.id === selected), building, buildingIndex, node, data, send,
-    pick: id => { selected = id; building = null; buildingIndex = -1; node = null; const z = data.citizens[id]; if (z) view.focus(z); },
-    go: view.focus, close: () => { selected = null; building = null; buildingIndex = -1; node = null; },
+    who: data.citizens.find(z => z.id === selected),
+    animal: (data.animals ?? []).find(a => a.id === selectedAnimal),
+    building, buildingIndex, node, data, send,
+    pick: id => { selected = id; selectedAnimal = null; building = null; buildingIndex = -1; node = null; const z = data.citizens[id]; if (z) view.focus(z); },
+    go: view.focus, close: () => { selected = null; selectedAnimal = null; building = null; buildingIndex = -1; node = null; },
   });
   drawStartMenu({
     seed, hasSave,
@@ -120,7 +125,7 @@ addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (isMenuOpen()) { closeStartMenu(); return; }
-    selected = null; building = null; buildingIndex = -1; node = null;
+    selected = null; selectedAnimal = null; building = null; buildingIndex = -1; node = null;
   }
   if (typing(e)) return;
   if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : resume); }

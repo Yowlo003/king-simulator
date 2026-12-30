@@ -58,4 +58,17 @@ Target under 200 ms at 500 citizens, compression off the main thread.
 Snapshot, storage, autosave, migration. Assets: `ui.save`.
 
 ## As-built updates
-- Current save format version is **8**, with sequential migrations from `v1` through `v7` (adding `weather`/relationships, dynasty, crimes/services, realm/soldiers, laws/pantries/roads/tools/series/disasters/officialMeta, `crafter`/`forager` firms, and citizen `training`). See [AS-BUILT.md](AS-BUILT.md).
+- Current save format version is **13**, with sequential migrations from `v1` through `v12`:
+  - `1 → 2`: `weather`, `factions`, citizen `xp`/`spouse`/`thefts`.
+  - `2 → 3`: dynasty fields, citizen `age`/`parents`.
+  - `3 → 4`: `crimes`, `guard`/`teacher` firms.
+  - `4 → 5`: realm fields, `soldier` firm.
+  - `5 → 6`: `laws`, `ledgerTotals`, `pantries`, `roads`, `series`, disasters, army posture/morale, stage counters, mode/difficulty, `tools` stock/produced/used/price, `merchant` firm, `royal`, `officials`, `officialMeta`, citizen `education`/`toolDays`/`jailedUntil`.
+  - `6 → 7`: `crafter` and `forager` firms.
+  - `7 → 8`: citizen `training`.
+  - `8 → 9`: `forester` firm.
+  - `9 → 10`: `quarrier` firm.
+  - `10 → 11`: `mason` firm.
+  - `11 → 12`: `animals`, `animalNextId`, and `hunter` firm.
+  - `12 → 13`: `shepherd` firm.
+- See [AS-BUILT.md](AS-BUILT.md).

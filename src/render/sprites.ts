@@ -11,7 +11,7 @@ function make(w: number, h: number, paint: (r: (c: string, x: number, y: number,
 }
 const SHIRT: Record<string, string> = {
   farmer: '#d8b23c', fisherman: '#3f9fc4', lumberjack: '#2f8f4e', miner: '#8c8c99', quarrier: '#6d6a75', builder: '#e0762f',
-  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
+  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', hunter: '#7a4b2a', shepherd: '#c9a66b', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
 };
 const person = (shirt: string, step: number) => make(10, 14, r => {
   r('#1d1712', 2, 0, 6, 7); r('#e8b88a', 3, 2, 4, 4); r('#1d1712', 4, 3, 1, 1); r('#1d1712', 6, 3, 1, 1);
@@ -107,6 +107,88 @@ export function builtIn(): Record<string, Texture> {
       // Pine sapling rack outside the cabin
       r('#5a3d22', 6, 36, 2, 8); r('#246635', 4, 30, 6, 7); r('#398249', 5, 29, 4, 3);
       r('#5a3d22', 39, 36, 2, 8); r('#246635', 37, 30, 6, 7); r('#398249', 38, 29, 4, 3);
+    }),
+    'building.hunting_lodge': house('#9c7048', '#6b3b24', 48, r => {
+      // Antler trophy over the doorway & drying rack on the side
+      r('#e8dcc0', 20, 14, 2, 3); r('#e8dcc0', 26, 14, 2, 3); r('#e8dcc0', 22, 16, 4, 2);
+      r('#4a2f1c', 6, 34, 2, 10); r('#4a2f1c', 12, 34, 2, 10); r('#4a2f1c', 6, 35, 8, 2);
+      r('#b86a4a', 8, 37, 4, 5);
+    }),
+    'building.pasture': make(48, 48, r => {
+      // Lush fenced meadow pen with open front gate
+      r('#6e9643', 2, 2, 44, 44);
+      r('#7ea84e', 5, 5, 38, 38);
+      // Wooden fence rails
+      r('#5a3d22', 2, 2, 44, 3);
+      r('#5a3d22', 2, 2, 3, 44);
+      r('#5a3d22', 43, 2, 3, 44);
+      r('#5a3d22', 2, 43, 15, 3);
+      r('#5a3d22', 31, 43, 15, 3);
+      for (const px of [2, 14, 31, 43]) { r('#3d2918', px, 1, 3, 5); r('#3d2918', px, 42, 3, 5); }
+      // Water trough (top-left)
+      r('#4a2f1c', 8, 10, 14, 6); r('#4f9ab8', 10, 11, 10, 4);
+      // Golden hay bale (right)
+      r('#c99f32', 30, 10, 10, 9); r('#e3c04a', 31, 10, 8, 4); r('#8a6238', 30, 14, 10, 1);
+      // Small shed lean-to (bottom-left)
+      r('#8a6238', 7, 29, 12, 10); r('#a97b48', 8, 27, 10, 4);
+    }),
+    'animal.wolf': make(16, 16, r => {
+      r('#1d2b1855', 2, 13, 12, 2);
+      // Legs
+      r('#3d4045', 4, 11, 2, 3); r('#3d4045', 10, 11, 2, 3);
+      // Bushy tail & lean grey body
+      r('#4e5259', 1, 8, 3, 2); r('#5c6169', 3, 7, 9, 4); r('#767c85', 4, 6, 7, 3);
+      // Head, pointed ears, snout & amber eye
+      r('#5c6169', 10, 4, 4, 4); r('#767c85', 11, 5, 4, 2);
+      r('#3d4045', 10, 2, 1, 2); r('#3d4045', 12, 2, 1, 2);
+      r('#f2b632', 13, 5, 1, 1);
+    }),
+    'animal.sheep': make(12, 12, r => {
+      r('#1d2b1855', 2, 9, 8, 2);
+      // Dark legs
+      r('#3d3833', 3, 8, 2, 2); r('#3d3833', 7, 8, 2, 2);
+      // Fluffy cream fleece
+      r('#e8e2d5', 2, 3, 7, 6); r('#f5f1e8', 3, 2, 5, 4);
+      // Dark head & eye
+      r('#3d3833', 8, 4, 3, 3); r('#1d1712', 10, 5, 1, 1);
+    }),
+    'animal.cow': make(16, 16, r => {
+      r('#1d2b1855', 2, 13, 12, 2);
+      // Legs & udder
+      r('#4a3525', 3, 11, 2, 3); r('#4a3525', 10, 11, 2, 3); r('#e8b8b8', 7, 11, 2, 1);
+      // Spotted white & brown body
+      r('#f2ede1', 2, 6, 10, 5); r('#6e4828', 4, 6, 4, 3); r('#6e4828', 8, 8, 3, 3);
+      // Head, muzzle & horns
+      r('#f2ede1', 11, 4, 4, 4); r('#d9a8a8', 14, 6, 2, 2); r('#1d1712', 13, 5, 1, 1);
+      r('#d4c5a3', 11, 2, 1, 2); r('#d4c5a3', 13, 2, 1, 2);
+    }),
+    'animal.deer': make(16, 16, r => {
+      // Shadow
+      r('#1d2b1855', 3, 13, 10, 2);
+      // Legs
+      r('#5e3d24', 4, 10, 2, 4); r('#5e3d24', 10, 10, 2, 4);
+      // Body & tail
+      r('#9e6d3d', 3, 6, 9, 5); r('#b8844e', 4, 6, 7, 3); r('#f2ead3', 2, 7, 2, 2);
+      // Neck, head & antlers
+      r('#9e6d3d', 10, 4, 3, 4); r('#b8844e', 11, 3, 4, 3); r('#1d1712', 14, 4, 1, 1);
+      r('#e6d5b8', 11, 1, 1, 2); r('#e6d5b8', 13, 1, 1, 2); r('#e6d5b8', 10, 0, 2, 1); r('#e6d5b8', 13, 0, 2, 1);
+    }),
+    'animal.rabbit': make(12, 12, r => {
+      r('#1d2b1855', 2, 9, 8, 2);
+      // Body & fluffy tail
+      r('#c9c0b0', 3, 5, 6, 4); r('#dfd7c7', 4, 5, 4, 2); r('#f5f1e8', 2, 6, 2, 2);
+      // Head, eye & long ears
+      r('#d4cab8', 7, 4, 3, 3); r('#1d1712', 9, 5, 1, 1);
+      r('#c9c0b0', 7, 1, 1, 3); r('#d4cab8', 9, 1, 1, 3);
+    }),
+    'animal.boar': make(16, 16, r => {
+      r('#1d2b1855', 2, 13, 12, 2);
+      // Legs
+      r('#2e2520', 4, 11, 2, 3); r('#2e2520', 10, 11, 2, 3);
+      // Stocky dark bristly body
+      r('#3f322b', 2, 6, 11, 6); r('#5a483e', 3, 5, 9, 4); r('#2e2520', 5, 4, 5, 2);
+      // Snout, eye & tusks
+      r('#8c6b5e', 13, 8, 2, 3); r('#1d1712', 11, 7, 1, 1); r('#f2ead3', 13, 10, 1, 2);
     }),
     'building.mason': house('#9d9b94', '#5c6470', 48, r => {
       // Stacked cut stone blocks beside the doorway

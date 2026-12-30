@@ -13,11 +13,16 @@ Where the game differs from the design documents. When they disagree, this file 
 - Royal Council: appointable Governor, Treasurer, and General with visible competence range (revealed after 20 days), honesty, and flaws; scrollable candidate picker (`Appoint…`), `Replace`, and treasurer `Audit`. Player-appointed non-soldier Generals are no longer overwritten daily.
 - Laws & succession: food tax (0/5/10%), rationing, curfew, child schooling, theft penalty (lenient/normal/harsh); succession laws (`eldest`, `appointed`, `council`) and legitimacy.
 - Jobs & employment:
-  - Added `merchant` (market, 2 slots), `crafter` (workshop toolmaker, 2 slots), `forester` (2 slots; +1/+2 at `forester_lodge`, replants stumps and plants new trees like Banished), `quarrier` (mine building, 2 slots; Lv.2: 3 slots), `mason` (`mason` building, 2 slots; Lv.2: 3 slots, speeds construction), and `forager` (fallback wild food gatherer, 6 slots).
+  - Added `merchant` (market, 2 slots), `crafter` (workshop toolmaker, 2 slots), `forester` (2 slots; +1/+2 at `forester_lodge`, replants stumps and plants new trees like Banished), `quarrier` (mine building, 2 slots; Lv.2: 3 slots), `mason` (`mason` building, 2 slots; Lv.2: 3 slots, speeds construction), `hunter` (`hunting_lodge`, 2 slots; Lv.2: 3 slots, hunts ambient wildlife and wolves for food), `shepherd` (`pasture`, 2 slots; Lv.2: 3 slots, tends sheep & cows for renewable food), and `forager` (fallback wild food gatherer, 6 slots).
   - Higher base slots (`farmer` 6, `fisherman` 5, `lumberjack` 5, `miner` 4, `builder` 4, `guard` 2, `teacher` 1) plus population scaling above 25 citizens for farmers, fishermen, lumberjacks, miners, and builders.
   - Immediate `hire(s)` when non-house buildings finish; clearer idle reason when wood/stone storage is full.
   - Workers pick the nearest free resource node (by Manhattan distance). Lumberjacks dynamically claim any reachable forest tile (up to 120 tracked trees) and miners dynamically claim any reachable stone-edge tile (up to 60 tracked rock nodes) when initial nodes are depleted or busy.
-- Economy & town: household pantries (up to 2 food buffered per home), foraging fallback, workshops/tools (+25% output for 10 work days), placed `farm` (+20%/+35% farmer output, +3/+5 slots, placed near fertile land), `mine` (unlimited stone source, +20%/+35% speed, +2/+3 slots, placed near stone), `forester_lodge` (+25%/+45% planting speed, +1/+2 forester slots, placed near forest), `mason` (+25%/+45% construction speed, 2/3 mason slots, placed near stone), markets, wells, granaries (+300 food cap), jails, barracks, training ground, connecting dirt roads (+30% walk speed), and level 2 upgrades for houses (+2 beds), warehouses (+200 food cap), workshops, granaries, farms, mines, forester lodges, and mason yards.
+- Economy & town: household pantries (up to 2 food buffered per home), foraging fallback, workshops/tools (+25% output for 10 work days), placed `farm` (+20%/+35% farmer output, +3/+5 slots, placed near fertile land), `mine` (unlimited stone source, +20%/+35% speed, +2/+3 slots, placed near stone), `forester_lodge` (+25%/+45% planting speed, +1/+2 forester slots, placed near forest), `mason` (+25%/+45% construction speed, 2/3 mason slots, placed near stone), `hunting_lodge` (3×3, 15 wood, 5 stone, preferred near forest, 2/3 hunter slots), `pasture` (3×3, 15 wood, preferred near fertile land, spawns 2 sheep + 1 cow, 2/3 shepherd slots), markets, wells, granaries (+300 food cap), jails, barracks, training ground, connecting dirt roads (+30% walk speed), and level 2 upgrades for houses (+2 beds), warehouses (+200 food cap), workshops, granaries, farms, mines, forester lodges, mason yards, hunting lodges, and pastures.
+- Wildlife & livestock (Phases 1–4):
+  - Ambient `deer` (3 food, cap 10), `rabbit` (1 food, cap 12), and `boar` (4 food, cap 5) spawn deterministically from the map seed away from the warehouse, roam/graze near their home clearing, flee nearby citizens and wolves (except the hunter claiming them), and breed in Spring/Summer/Autumn (paused in Winter).
+  - Predators (`wolf`, 2 food, cap 4) spawn deeper in forests (≥ 15 tiles from warehouse), stalk wild prey and unguarded livestock, lightly frighten/injure unprotected citizens (health clamped at ≥ 25%, never fatal), trigger a `wolves` warning alert when within 10 tiles of town, and are deterred/driven off by `guard`, `soldier`, `hunter`, or finished `guardpost`/`barracks`/`training_ground` buildings.
+  - Domestic livestock (`sheep`, 1 food/tend; `cow`, 2 food/tend) spawn when a `pasture` finishes (2 sheep + 1 cow), breed year-round up to herd caps (`Lv.1: 4 sheep, 2 cows`; `Lv.2: 6 sheep, 4 cows`), stay tethered near the pasture, do not fear citizens, and are tended renewably by `shepherd` workers via `c.carry` / `s.produced.food` / `sell(s, c, 'food')`. Hunters skip domestic livestock.
+  - Click any animal on the map to inspect its kind (`wildlife`, `predator`, or `livestock`), state, location, home, food yield, and assigned hunter/shepherd; the `Stats` tab shows live wildlife and livestock counts under Council Report.
 - City & Kingdom balance: raised population cap in `src/sim/dynasty.ts` to `75`, scaled resource site caps (`farmer` 36, `lumberjack` 40 initial / up to 120 dynamic via lumberjacks & foresters, `miner` 12), capped daily upkeep material demand (`wood ≤ 24`, `stone ≤ 12`), set stage thresholds to Village `30`, Town `40`, City `55` (+ `farm`), and Kingdom `70` (+ `mine`), and added a `city` goal reward.
 - Mobile & touch polish: anchored `.menu-drop` inside `.game-menu` (prevents left-edge clipping or HUD overlap), added `overscroll-behavior: contain` and `touch-action: none` on the minimap, lifted `#minimap` above the mobile bottom sheet when `#side` is open, horizontal-scroll resource strip on phones, and larger tap targets (`min-height: 34–36px`).
 - Earlier civic building: `market`, `workshop`, `well`, `granary`, `jail`, and `barracks` start once wood ≥ 25, stone ≥ 10, and treasury ≥ 200 coins (after housing/school/guardpost).
@@ -32,7 +37,7 @@ Where the game differs from the design documents. When they disagree, this file 
   - Craggy `site.miner` (24×24, drawn 40×40, dims when depleted) and baked `site.boulder` outcrops across ~50% of stone tiles.
   - Shoreline fishing spots spread across all water bodies (3-tile minimum spacing, up to 24 sites, backfill to 6 minimum), rendered in the adjacent water tile with a rounded ripple/bobber sprite, plus sunlit water glints.
   - Seamless staggered raindrop overlay and procedural medieval lute music plus decree, crime, and battle SFX.
-- Save version is **11** (migrates v1–v10 saves forward, including `crafter`/`forester`/`quarrier`/`mason`/`forager` firms and citizen `training`).
+- Save version is **13** (migrates v1–v12 saves forward, including `crafter`/`forester`/`quarrier`/`mason`/`forager`/`hunter`/`shepherd` firms, citizen `training`, `animals`, and `animalNextId`).
 - Dead legacy UI modules (`src/ui/court.ts`, `src/ui/side.ts`) were removed.
 
 ## Simplified or missing
@@ -62,6 +67,8 @@ Put a file at the path to replace the built-in art or sound.
 | `building.mason` | `public/assets/building/building_mason.png` |
 | `building.farm` | `public/assets/building/building_farm.png` |
 | `building.mine` | `public/assets/building/building_mine.png` |
+| `building.hunting_lodge` | `public/assets/building/building_hunting_lodge.png` |
+| `building.pasture` | `public/assets/building/building_pasture.png` |
 | `construction.foundation` | `public/assets/construction/construction_foundation.png` |
 | `construction.frame` | `public/assets/construction/construction_frame.png` |
 | `vegetation.tree` | `public/assets/vegetation/vegetation_tree.png` |
@@ -87,8 +94,16 @@ Put a file at the path to replace the built-in art or sound.
 | `citizen.forester` | `public/assets/citizen/citizen_forester.png` |
 | `citizen.mason` | `public/assets/citizen/citizen_mason.png` |
 | `citizen.forager` | `public/assets/citizen/citizen_forager.png` |
+| `citizen.hunter` | `public/assets/citizen/citizen_hunter.png` |
+| `citizen.shepherd` | `public/assets/citizen/citizen_shepherd.png` |
 | `citizen.soldier` | `public/assets/citizen/citizen_soldier.png` |
 | `citizen.none` | `public/assets/citizen/citizen_none.png` |
+| `animal.deer` | `public/assets/animal/animal_deer.png` |
+| `animal.rabbit` | `public/assets/animal/animal_rabbit.png` |
+| `animal.boar` | `public/assets/animal/animal_boar.png` |
+| `animal.wolf` | `public/assets/animal/animal_wolf.png` |
+| `animal.sheep` | `public/assets/animal/animal_sheep.png` |
+| `animal.cow` | `public/assets/animal/animal_cow.png` |
 | `sfx.ui.click` | `public/assets/audio/sfx_ui_click.ogg` |
 | `sfx.ui.alert` | `public/assets/audio/sfx_ui_alert.ogg` |
 | `sfx.building.complete` | `public/assets/audio/sfx_building_complete.ogg` |
