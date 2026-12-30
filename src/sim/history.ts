@@ -20,7 +20,10 @@ export function recordSeries(s: Sim) {
   const mood = Math.round(folk.reduce((n, c) => n + c.happiness, 0) / Math.max(1, folk.length) / 10);
   s.series.push({
     day, pop: folk.length, food: s.stock.food, treasury: s.treasury.coins, happiness: mood,
-    wood: s.stock.wood, stone: s.stock.stone, tools: s.stock.tools ?? 0,
+    wood: s.stock.wood, stone: s.stock.stone,
+    tools: (s.marketStock?.tools ?? 0) + (s.stock.tools ?? 0),
+    wool: s.stock.wool ?? 0,
+    clothes: s.marketStock?.clothes ?? 0,
   });
   if (s.series.length > 80) s.series.shift();
 }

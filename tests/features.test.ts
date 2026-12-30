@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createSim, step } from '../src/sim/sim';
-import { appointOfficial, auditTreasurer, court, dismissOfficial, issue, setLaw } from '../src/sim/government';
+import { appointOfficial, auditTreasurer, court, dismissOfficial, issue, resetJobDecrees, setJobDecree, setLaw } from '../src/sim/government';
 import { setSuccessionLaw } from '../src/sim/dynasty';
 import { deal, setArmy, setPosture, stageInfo, muster } from '../src/sim/realm';
 import { prepareDisaster } from '../src/sim/society';
@@ -79,13 +79,18 @@ test('crafter makes tools at workshop and forager gathers food cleanly', () => {
   const s = createSim(1);
   // Add a finished workshop and hire everyone.
   s.buildings.push({ type: 'workshop', x: 50, y: 50, w: 3, h: 3, door: { x: 51, y: 53 }, level: 1 });
-  s.stock.wood = 20; s.stock.stone = 10; s.stock.tools = 0;
+  s.stock.wood = 20; s.stock.stone = 10; s.stock.tools = 0; s.marketStock.tools = 0;
   const c = s.citizens[20];
-  c.job = 'crafter'; c.x = 51; c.y = 53;
+  c.job = 'crafter'; c.carry = 0; c.x = 51; c.y = 53;
   finishWork(s, c);
-  expect(s.stock.tools).toBe(1);
+  expect(c.carry).toBe(1);
   expect(s.used.wood).toBe(2);
   expect(s.used.stone).toBe(1);
+  // Selling tools moves them into Market storage.
+  c.x = s.buildings[0].door.x; c.y = s.buildings[0].door.y;
+  finishWork(s, c);
+  expect(c.carry).toBe(0);
+  expect(s.marketStock.tools).toBe(1);
 
   const f = s.citizens[21];
   f.job = 'forager'; f.carry = 0;
@@ -271,4 +276,39 @@ test('forester lodge boosts planting and mason speeds up construction', () => {
   // Forester lodge is recognized as a post and adds a forester slot.
   expect(slots(s, 'forester')).toBe(3);
   expect(slots(s, 'mason')).toBe(2);
+});
+
+test('royal job decrees adjust extra worker slots for all jobs including soldier and migrate v13 saves', () => {
+  const s = createSim(1);
+  const baseLumber = slots(s, 'lumberjack');
+  setJobDecree(s, 'lumberjack', 3);
+  expect(slots(s, 'lumberjack')).toBe(baseLumber + 3);
+  // Clamps at 10 bonus slots.
+  setJobDecree(s, 'lumberjack', 20);
+  expect(slots(s, 'lumberjack')).toBe(baseLumber + 10);
+  // Reducing releases excess idle workers if above the new cap.
+  setJobDecree(s, 'lumberjack', -8);
+  expect(slots(s, 'lumberjack')).toBe(baseLumber + 2);
+  // Post-building jobs stay at 0 until built, and still store the decree bonus cleanly.
+  setJobDecree(s, 'hunter', 2);
+  expect(slots(s, 'hunter')).toBe(0);
+  expect(court(s).jobDecrees?.find(j => j.job === 'hunter')?.missingBuilding).toBe('hunting_lodge');
+  // Soldier job decree raises army target and recruits.
+  setJobDecree(s, 'soldier', 2);
+  expect(court(s).realm.armyInfo?.target).toBe(2);
+  expect(court(s).jobDecrees?.find(j => j.job === 'soldier')?.totalSlots).toBe(2);
+  // Reset clears everything back to base.
+  resetJobDecrees(s);
+  expect(slots(s, 'lumberjack')).toBe(baseLumber);
+  expect(court(s).realm.armyInfo?.target).toBe(0);
+  // v13 -> v14 migration adds empty jobDecrees.
+  const full = JSON.parse(serialize(s));
+  const raw = JSON.parse(full.state);
+  delete raw.jobDecrees;
+  const text = JSON.stringify(raw);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  const v13 = JSON.stringify({ version: 13, checksum: h >>> 0, state: text });
+  expect(VERSION).toBeGreaterThanOrEqual(14);
+  expect(deserialize(v13).jobDecrees).toEqual({});
 });

@@ -122,7 +122,7 @@ test('hunter hunts prey, preserves food conservation, and release clears holder'
   expect(s.stock.food).toBe(startFood + 3);
 });
 
-test('v11 save migrates to v13 with wildlife defaults, hunter, and shepherd firms', () => {
+test('v11 save migrates forward with wildlife defaults, hunter, and shepherd firms', () => {
   const s = createSim(1);
   const full = JSON.parse(serialize(s));
   const state = JSON.parse(full.state);
@@ -132,7 +132,7 @@ test('v11 save migrates to v13 with wildlife defaults, hunter, and shepherd firm
   delete state.firms.shepherd;
   const rawState = JSON.stringify(state);
   const v11 = JSON.stringify({ version: 11, checksum: hash(rawState), state: rawState });
-  expect(VERSION).toBe(13);
+  expect(VERSION).toBeGreaterThanOrEqual(13);
   const loaded = deserialize(v11);
   expect(loaded.animals).toEqual([]);
   expect(loaded.animalNextId).toBe(0);

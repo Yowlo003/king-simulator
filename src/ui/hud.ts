@@ -9,15 +9,21 @@ const BADGE: Record<string, { label: string; color: string }> = {
   wood: { label: 'Wood', color: '#8a6238' },
   stone: { label: 'Stone', color: '#9c9890' },
   tools: { label: 'Tools', color: '#6fc3df' },
+  wool: { label: 'Wool', color: '#f0ebe0' },
+  clothes: { label: 'Clothes', color: '#c45b8e' },
 };
 
 export function drawHud(
   tick: number, speed: Speed, seed: number, setSpeed: (s: Speed) => void,
-  newMap: () => void, stock?: Stock, town = '', menu?: unknown,
+  newMap: () => void, stock?: Stock, town = '', menu?: unknown, marketStock?: Stock,
 ) {
   const d = date(tick);
   const button = (label: string, onClick: () => void, on?: boolean, tip?: string) =>
     h('button', { onClick, 'aria-pressed': on, title: tip }, label);
+  const qtyOf = (g: keyof typeof BADGE) => g === 'tools'
+    ? (marketStock?.tools ?? 0) + (stock?.tools ?? 0)
+    : g === 'clothes' ? (marketStock?.clothes ?? 0)
+    : (stock?.[g as keyof Stock] ?? 0);
   render(h('div', { style: 'display:contents' },
     h('strong', { class: 'clock' }, `Y${d.year} ${d.season} ${d.day} · ${d.time}`),
     h('span', { class: 'group' },
@@ -26,10 +32,10 @@ export function drawHud(
       () => { if (Date.now() - armed < 4000) { armed = 0; newMap(); } else armed = Date.now(); }, undefined, 'Generate a new seeded map'),
     h('span', { class: 'seed-badge', title: `Map seed #${seed} · Game version ${VERSION_LABEL}` }, `#${seed} · ${VERSION_LABEL}`),
     stock && h('span', { class: 'group resources' },
-      ...(['food', 'wood', 'stone', 'tools'] as const).map(g =>
-        h('span', { class: 'pill', title: BADGE[g].label },
+      ...(['food', 'wood', 'stone', 'tools', 'wool', 'clothes'] as const).map(g =>
+        h('span', { class: 'pill', title: g === 'tools' || g === 'clothes' ? `${BADGE[g].label} (market storage)` : BADGE[g].label },
           h('span', { class: 'dot', style: `background:${BADGE[g].color}` }),
-          `${BADGE[g].label} ${stock[g] ?? 0}`))),
+          `${BADGE[g].label} ${qtyOf(g)}`))),
     menu as never,
     h('span', { class: 'status-strip', title: town }, town),
   ), document.getElementById('hud')!);

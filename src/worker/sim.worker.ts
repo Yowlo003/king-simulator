@@ -1,12 +1,14 @@
 import { createSim, step, type Sim } from '../sim/sim';
 import {
   issue, cancelDecree, setTax, court, appointOfficial, dismissOfficial, auditTreasurer, setLaw,
+  setJobDecree, resetJobDecrees,
 } from '../sim/government';
 import { serialize, deserialize } from '../sim/save';
 import { chooseHeir, setSuccessionLaw } from '../sim/dynasty';
 import { answer, prepareDisaster } from '../sim/society';
 import { deal, setArmy, setPosture } from '../sim/realm';
 import { upgradeBuilding } from '../sim/build';
+import { marketBuy } from '../sim/economy';
 import { choose } from '../sim/events';
 import { DAY, TICKS_PER_SECOND } from '../sim/clock';
 import type { Command, FromSim, Speed } from '../shared/types';
@@ -33,6 +35,8 @@ const handlers: { [K in Command['type']]: (c: Extract<Command, { type: K }>) => 
   SET_SPEED: c => { speed = c.speed; },
   DECREE: c => issue(sim, c.kind, c.budget, c.priority),
   CANCEL: c => cancelDecree(sim, c.kind),
+  JOB_DECREE: c => setJobDecree(sim, c.job, c.delta),
+  RESET_JOB_DECREES: () => resetJobDecrees(sim),
   TAX: c => setTax(sim, c.rate),
   ANSWER: c => answer(sim, c.key, c.accept),
   CHOOSE: c => choose(sim, c.index),
@@ -43,6 +47,7 @@ const handlers: { [K in Command['type']]: (c: Extract<Command, { type: K }>) => 
   AUDIT: () => auditTreasurer(sim),
   LAW: c => setLaw(sim, c.patch),
   UPGRADE: c => upgradeBuilding(sim, c.buildingIndex),
+  MARKET_BUY: c => marketBuy(sim, c.good, c.qty),
   PREPARE_DISASTER: () => prepareDisaster(sim),
   SANDBOX_GIFT: c => {
     if (sim.mode !== 'sandbox') return;
@@ -59,9 +64,11 @@ onmessage = ({ data }: MessageEvent<Command>) => (handlers[data.type] as (c: Com
 function report() {
   send({
     type: 'CLOCK', tick: sim.tick, speed, citizens: sim.citizens, stock: sim.stock,
+    marketStock: sim.marketStock ?? { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 },
     pantries: sim.pantries ?? {}, roads: sim.roads ?? [],
     nodes: sim.nodes, animals: sim.animals ?? [], buildings: sim.buildings, treasury: sim.treasury.coins,
     foodPrice: sim.price.food, toolPrice: sim.price.tools ?? 12,
+    clothesPrice: sim.price.clothes ?? 14, woolPrice: sim.price.wool ?? 5,
     court: court(sim), log: sim.log, alerts: sim.alerts,
   });
 }

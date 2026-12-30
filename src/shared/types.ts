@@ -58,11 +58,14 @@ export type Disaster = {
 };
 export type HistoryPoint = {
   day: number; pop: number; food: number; treasury: number; happiness: number;
-  wood: number; stone: number; tools: number;
+  wood: number; stone: number; tools: number; wool?: number; clothes?: number;
 };
 export type CouncilReport = {
   delayDays: number; errorPct: number; estimatedFood: number; estimatedWood: number;
   treasuryTotals: Record<string, number>;
+};
+export type JobSlotInfo = {
+  job: Job; assigned: number; baseSlots: number; bonus: number; totalSlots: number; missingBuilding?: string;
 };
 export type Court = {
   tax: number; happiness: number; officials: string;
@@ -72,6 +75,7 @@ export type Court = {
   event: { key: string; title: string; text: string; days: number; choices: { label: string; cost: number }[] } | null;
   taxWait: number; realm: Realm; factions: { key: string; size: number; days: number }[];
   royal: Royal; weather: string; decrees: Decree[];
+  jobDecrees?: JobSlotInfo[];
   disaster: Disaster | null; mode: GameMode; difficulty: Difficulty;
   series: HistoryPoint[];
   metrics: { tickMs: number; pathQueue: number; pathExpansions: number; entities: number };
@@ -91,27 +95,30 @@ export type Command =
   | { type: 'AUDIT' }
   | { type: 'LAW'; patch: Partial<Laws> }
   | { type: 'UPGRADE'; buildingIndex: number }
+  | { type: 'MARKET_BUY'; good: 'wool' | 'tools' | 'clothes'; qty: number }
   | { type: 'PREPARE_DISASTER' }
   | { type: 'SANDBOX_GIFT'; good?: Good; qty?: number; coins?: number }
   | { type: 'SAVE'; slot: string } | { type: 'LOAD'; data: string }
   | { type: 'DECREE'; kind: DecreeKind; budget: number; priority?: DecreePriority }
   | { type: 'CANCEL'; kind: DecreeKind }
+  | { type: 'JOB_DECREE'; job: Job; delta: number }
+  | { type: 'RESET_JOB_DECREES' }
   | { type: 'TAX'; rate: number }
   | { type: 'NEW'; seed: number; population?: number; mode?: GameMode; difficulty?: Difficulty }
   | { type: 'SET_SPEED'; speed: Speed };
 export type Pos = { x: number; y: number };
 export type BuildingType =
   | 'house' | 'warehouse' | 'school' | 'guardpost'
-  | 'farm' | 'mine' | 'workshop' | 'market' | 'well' | 'granary' | 'jail' | 'barracks' | 'training_ground' | 'forester_lodge' | 'mason' | 'hunting_lodge' | 'pasture';
+  | 'farm' | 'mine' | 'workshop' | 'market' | 'well' | 'granary' | 'jail' | 'barracks' | 'training_ground' | 'forester_lodge' | 'mason' | 'hunting_lodge' | 'pasture' | 'sheep_farm' | 'tailor_workshop';
 export type Building = Pos & {
   type: BuildingType; w: number; h: number; door: Pos;
   level?: number;
   site?: { wood: number; stone: number; done: number; idle: number };
 };
 export type Goal = 'EAT' | 'SLEEP' | 'WORK' | 'FORAGE' | 'IDLE';
-export type Good = 'food' | 'wood' | 'stone' | 'tools';
+export type Good = 'food' | 'wood' | 'stone' | 'tools' | 'wool' | 'clothes';
 export type Stock = Record<Good, number>;
-export type Job = 'farmer' | 'fisherman' | 'lumberjack' | 'miner' | 'quarrier' | 'builder' | 'guard' | 'teacher' | 'merchant' | 'crafter' | 'forester' | 'mason' | 'hunter' | 'shepherd' | 'forager' | 'soldier';
+export type Job = 'farmer' | 'fisherman' | 'lumberjack' | 'miner' | 'quarrier' | 'builder' | 'guard' | 'teacher' | 'merchant' | 'crafter' | 'forester' | 'mason' | 'hunter' | 'shepherd' | 'tailor' | 'forager' | 'soldier';
 export type Node = Pos & { job: Job; amount: number; holder: number | null; regrowAt: number };
 export type AnimalKind = 'deer' | 'rabbit' | 'boar' | 'wolf' | 'sheep' | 'cow';
 export type AnimalState = 'graze' | 'roam' | 'flee' | 'hunt' | 'tended';
@@ -127,6 +134,7 @@ export type Citizen = Pos & {
   coins: number; owed: number; haul: { good: 'wood' | 'stone'; qty: number } | null;
   education?: 'none' | 'basic';
   toolDays?: number;
+  clothesDays?: number;
   jailedUntil?: number;
   training?: number;
 };
@@ -136,7 +144,8 @@ export type FromSim =
   | { type: 'MAP'; seed: number; map: Uint8Array; buildings: Building[]; roads?: number[]; nodes?: Pos[] }
   | {
     type: 'CLOCK'; tick: number; speed: Speed; citizens: Citizen[]; stock: Stock;
+    marketStock?: Stock;
     pantries: Record<number, number>; roads: number[];
     nodes: Node[]; animals?: Animal[]; buildings: Building[]; treasury: number; foodPrice: number;
-    toolPrice: number; court: Court; log: Note[]; alerts: Alert[];
+    toolPrice: number; clothesPrice?: number; woolPrice?: number; court: Court; log: Note[]; alerts: Alert[];
   };

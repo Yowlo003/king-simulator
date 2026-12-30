@@ -2,7 +2,7 @@ import { SIZE, type Citizen, type Good, type Job, type Node, type Pos } from '..
 import { neighbors } from './path';
 import { DAY } from './clock';
 import { planBuild, finishBuild } from './build';
-import { sell, servicePay } from './economy';
+import { buyTool, sell, servicePay } from './economy';
 import { active } from './government';
 import { workTicks } from './society';
 import { isDomestic } from './wildlife';
@@ -24,6 +24,7 @@ export const JOBS: Record<Job, Def> = {
   mason: { good: 'stone', ticks: 70, slots: 2, size: 0, sites: 0, cap: Infinity },
   hunter: { good: 'food', ticks: 75, slots: 2, size: 0, sites: 0, cap: 600 },
   shepherd: { good: 'food', ticks: 70, slots: 2, size: 0, sites: 0, cap: 600 },
+  tailor: { good: 'clothes', ticks: 75, slots: 2, size: 0, sites: 0, cap: 30 },
   forager: { good: 'food', ticks: 90, slots: 6, size: 0, sites: 0, cap: 600 },
   soldier: { good: 'wood', ticks: 60, slots: 0, size: 0, sites: 0, cap: Infinity },
 };
@@ -34,7 +35,7 @@ export function makeNodes(w: ReturnType<typeof startWorld>): Node[] {
   const start = w.buildings[0].door.y * SIZE + w.buildings[0].door.x;
   const order = [start], seen = new Set(order), nodes: Node[] = [];
   const count: Record<Job, number> = {
-    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, hunter: 0, shepherd: 0, forager: 0, soldier: 0,
+    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, hunter: 0, shepherd: 0, tailor: 0, forager: 0, soldier: 0,
   };
   const doors = new Set(w.buildings.map(b => b.door.y * SIZE + b.door.x));
   const beside = (i: number, t: number) => {
@@ -84,11 +85,27 @@ export const post = (s: Sim, j: Job | null) =>
   : j === 'mason' ? s.buildings.find(b => !b.site && b.type === 'mason')
   : j === 'forester' ? s.buildings.find(b => !b.site && b.type === 'forester_lodge')
   : j === 'hunter' ? s.buildings.find(b => !b.site && b.type === 'hunting_lodge')
-  : j === 'shepherd' ? s.buildings.find(b => !b.site && b.type === 'pasture')
+  : j === 'shepherd' ? (s.buildings.find(b => !b.site && b.type === 'sheep_farm') ?? s.buildings.find(b => !b.site && b.type === 'pasture'))
+  : j === 'tailor' ? s.buildings.find(b => !b.site && b.type === 'tailor_workshop')
   : (j === 'guard' || j === 'teacher') ? s.buildings.find(b => !b.site && b.type === (j === 'guard' ? 'guardpost' : 'school'))
   : undefined;
-export const slots = (s: Sim, j: Job) => {
-  if ((j === 'guard' || j === 'teacher' || j === 'merchant' || j === 'crafter' || j === 'quarrier' || j === 'mason' || j === 'hunter' || j === 'shepherd') && !post(s, j)) return 0;
+const REQUIRED_BUILDING: Partial<Record<Job, string>> = {
+  guard: 'guardpost',
+  teacher: 'school',
+  merchant: 'market',
+  crafter: 'workshop',
+  quarrier: 'mine',
+  mason: 'mason',
+  hunter: 'hunting_lodge',
+  shepherd: 'sheep_farm',
+  tailor: 'tailor_workshop',
+};
+export const missingBuildingFor = (s: Sim, j: Job): string | undefined => {
+  const req = REQUIRED_BUILDING[j];
+  return req && !post(s, j) ? req : undefined;
+};
+export const baseSlots = (s: Sim, j: Job) => {
+  if (missingBuildingFor(s, j)) return 0;
   const extra = Math.max(0, s.citizens.filter(c => c.alive).length - 25);
   const scale = j === 'farmer' ? Math.floor(extra / 2)
     : j === 'fisherman' || j === 'lumberjack' || j === 'builder' ? Math.floor(extra / 10)
@@ -99,17 +116,24 @@ export const slots = (s: Sim, j: Job) => {
   const lodgeB = s.buildings.find(b => !b.site && b.type === 'forester_lodge');
   const huntB = s.buildings.find(b => !b.site && b.type === 'hunting_lodge');
   const pastureB = s.buildings.find(b => !b.site && b.type === 'pasture');
+  const sheepB = s.buildings.find(b => !b.site && b.type === 'sheep_farm');
+  const tailorB = s.buildings.find(b => !b.site && b.type === 'tailor_workshop');
   const masonB = s.buildings.find(b => !b.site && b.type === 'mason');
   const bldgBonus = j === 'farmer' && farmB ? ((farmB.level ?? 1) >= 2 ? 5 : 3)
     : j === 'miner' && mineB ? ((mineB.level ?? 1) >= 2 ? 3 : 2)
     : j === 'quarrier' && mineB && (mineB.level ?? 1) >= 2 ? 1
     : j === 'forester' && lodgeB ? ((lodgeB.level ?? 1) >= 2 ? 2 : 1)
     : j === 'hunter' && huntB && (huntB.level ?? 1) >= 2 ? 1
-    : j === 'shepherd' && pastureB && (pastureB.level ?? 1) >= 2 ? 1
+    : j === 'shepherd' ? ((sheepB ? ((sheepB.level ?? 1) >= 2 ? 2 : 1) : 0) + (pastureB && (pastureB.level ?? 1) >= 2 ? 1 : 0))
+    : j === 'tailor' && tailorB && (tailorB.level ?? 1) >= 2 ? 1
     : j === 'mason' && masonB && (masonB.level ?? 1) >= 2 ? 1
     : 0;
   const decreeBonus = j === 'builder' && active(s, 'housing') ? 3 : j === 'farmer' && active(s, 'food') ? 2 : 0;
   return JOBS[j].slots + scale + bldgBonus + decreeBonus;
+};
+export const slots = (s: Sim, j: Job) => {
+  if (missingBuildingFor(s, j)) return 0;
+  return baseSlots(s, j) + (s.jobDecrees?.[j] ?? 0);
 };
 export const capacity = (s: Sim, job: Job) => {
   if (JOBS[job].good === 'food') {
@@ -254,10 +278,27 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
   }
   if (c.job === 'crafter') {
     const ws = post(s, 'crafter');
-    if (ws && (s.stock.tools ?? 0) < JOBS.crafter.cap && s.stock.wood >= 6 && s.stock.stone >= 4) {
-      return { target: ws.door, ticks: (ws.level ?? 1) >= 2 ? 55 : JOBS.crafter.ticks, why: 'Crafting tools at the workshop' };
+    const market = s.buildings.find(b => !b.site && b.type === 'market');
+    const mTools = s.marketStock?.tools ?? 0;
+    if (c.carry > 0) {
+      return { target: market?.door ?? store, ticks: 5, why: 'Selling tools at the market' };
     }
-    return { target: ws?.door ?? store, ticks: 40, why: (s.stock.tools ?? 0) >= JOBS.crafter.cap ? 'Tool store is full' : 'Waiting for wood and stone' };
+    if (ws && mTools < JOBS.crafter.cap && s.stock.wood >= 6 && s.stock.stone >= 4) {
+      return { target: ws.door, ticks: (ws.level ?? 1) >= 2 ? 55 : JOBS.crafter.ticks, why: 'Crafting tools for the market' };
+    }
+    return { target: ws?.door ?? store, ticks: 40, why: mTools >= JOBS.crafter.cap ? 'Market tool stock is full' : 'Waiting for wood and stone' };
+  }
+  if (c.job === 'tailor') {
+    const tw = post(s, 'tailor');
+    const market = s.buildings.find(b => !b.site && b.type === 'market');
+    const mClothes = s.marketStock?.clothes ?? 0;
+    if (c.carry > 0) {
+      return { target: market?.door ?? store, ticks: 5, why: 'Selling clothes at the market' };
+    }
+    if (tw && mClothes < JOBS.tailor.cap && (s.stock.wool ?? 0) >= 2) {
+      return { target: tw.door, ticks: (tw.level ?? 1) >= 2 ? 55 : JOBS.tailor.ticks, why: 'Tailoring citizen clothes' };
+    }
+    return { target: tw?.door ?? store, ticks: 40, why: !tw ? 'Waiting for a tailor workshop' : mClothes >= JOBS.tailor.cap ? 'Market clothes stock is full' : 'Waiting for wool' };
   }
   if (c.job === 'hunter') {
     const lodge = post(s, 'hunter');
@@ -325,9 +366,9 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
     return { target: at.door, ticks: 60, why };
   }
   const def = JOBS[c.job!];
-  // Equip a tool from stock if available for +25% output speed.
-  if (!c.toolDays && (s.stock.tools ?? 0) > 0 && ['farmer', 'fisherman', 'lumberjack', 'miner'].includes(c.job!)) {
-    s.stock.tools--; s.used.tools = (s.used.tools ?? 0) + 1; c.toolDays = 10;
+  // Buy a tool from the market storage if available and affordable (+25% output speed).
+  if (!c.toolDays && ['farmer', 'fisherman', 'lumberjack', 'miner'].includes(c.job!)) {
+    buyTool(s, c);
   }
   // Count goods already on the way (including miners and quarriers at a placed mine), so storage never overfills.
   const coming = s.citizens.reduce((n, o) => n + (o.alive && o.job && JOBS[o.job].good === def.good
@@ -397,12 +438,27 @@ export function finishWork(s: Sim, c: Citizen) {
   }
   if (c.job === 'crafter') {
     const ws = post(s, 'crafter');
-    if (ws && c.x === ws.door.x && c.y === ws.door.y && (s.stock.tools ?? 0) < JOBS.crafter.cap && s.stock.wood >= 2 && s.stock.stone >= 1) {
+    const market = s.buildings.find(b => !b.site && b.type === 'market');
+    const sellAt = market?.door ?? door;
+    if (c.carry > 0 && c.x === sellAt.x && c.y === sellAt.y) { sell(s, c, 'tools'); return; }
+    if (ws && c.x === ws.door.x && c.y === ws.door.y && (s.marketStock?.tools ?? 0) < JOBS.crafter.cap && s.stock.wood >= 2 && s.stock.stone >= 1) {
       s.stock.wood -= 2; s.used.wood += 2;
       s.stock.stone -= 1; s.used.stone += 1;
-      s.stock.tools = (s.stock.tools ?? 0) + 1;
+      c.carry++;
       s.produced.tools = (s.produced.tools ?? 0) + 1;
-      if (s.treasury.coins >= 100) servicePay(s, c);
+    }
+    return;
+  }
+  if (c.job === 'tailor') {
+    const tw = post(s, 'tailor');
+    const market = s.buildings.find(b => !b.site && b.type === 'market');
+    const sellAt = market?.door ?? door;
+    if (c.carry > 0 && c.x === sellAt.x && c.y === sellAt.y) { sell(s, c, 'clothes'); return; }
+    if (tw && c.x === tw.door.x && c.y === tw.door.y && (s.marketStock?.clothes ?? 0) < JOBS.tailor.cap && (s.stock.wool ?? 0) >= 2) {
+      s.stock.wool -= 2; s.used.wool = (s.used.wool ?? 0) + 2;
+      c.carry++;
+      c.xp += 2;
+      s.produced.clothes = (s.produced.clothes ?? 0) + 1;
     }
     return;
   }
@@ -428,9 +484,14 @@ export function finishWork(s: Sim, c: Citizen) {
     if (stockAnimal) {
       stockAnimal.holder = null;
       stockAnimal.state = 'graze';
-      c.carry += stockAnimal.food;
+      c.carry += stockAnimal.food; // meat / milk
       c.xp += 2;
       s.produced.food += stockAnimal.food;
+      // Sheep also yield wool for the tailor workshop.
+      if (stockAnimal.kind === 'sheep' && (s.stock.wool ?? 0) < 40) {
+        s.stock.wool = (s.stock.wool ?? 0) + 1;
+        s.produced.wool = (s.produced.wool ?? 0) + 1;
+      }
     }
     return;
   }

@@ -68,7 +68,7 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
     : z.coins >= 30 ? 'wealthy' : z.coins < data.foodPrice ? 'poor' : 'common';
   const person = (z: Citizen) => h('button', { key: z.id, onClick: () => pick(z.id) },
     `${z.name}, ${roleOf(z)}`,
-    h('small', null, `😊 ${z.happiness / 10 | 0}% · ${z.coins}c · ${classOf(z)}${z.toolDays ? ' · ⚒' : ''}`));
+    h('small', null, `😊 ${z.happiness / 10 | 0}% · ${z.coins}c · ${classOf(z)}${z.toolDays ? ' · ⚒' : ''}${z.clothesDays ? ' · 🧥' : ''}`));
   const demands = court.factions.filter(f => f.days > 0);
   // Clear dismissed flags for resolved alerts.
   for (const k of [...dismissedAlerts]) if (!data.alerts.some(a => a.key === k)) dismissedAlerts.delete(k);
@@ -125,14 +125,14 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
         line(who.alive ? who.reason : 'No longer living'),
         bar('food', who.hunger), bar('rest', who.energy), bar('health', who.health), bar('happiness', who.happiness),
         line(`Age ${who.age} · ${classOf(who)} · ${who.coins} coins`),
-        line(`Skill ${Math.min(100, who.xp / 10 | 0)} · Education: ${who.education ?? 'none'}${who.toolDays ? ` · Tool (${who.toolDays}d)` : ''}${who.job === 'soldier' ? ` · Training: ${who.training ?? 0}%` : ''}`),
+        line(`Skill ${Math.min(100, who.xp / 10 | 0)} · Education: ${who.education ?? 'none'}${who.toolDays ? ` · Tool (${who.toolDays}d)` : ''}${who.clothesDays ? ` · Clothes (${who.clothesDays}d)` : ' · Unclothed'}${who.job === 'soldier' ? ` · Training: ${who.training ?? 0}%` : ''}`),
         line(`Home: ${home ? `${home.type} (pantry ${pantry})` : 'Homeless'} · Thefts: ${who.thefts}`),
         title('Relationships'),
         line(who.spouse === null ? 'Single' : `Spouse: ${citizens[who.spouse]?.name ?? 'unknown'}`),
         parents.length ? line(`Parents: ${parents.map(p => p.name).join(', ')}`) : null,
         children.length ? line(`Children: ${children.map(c => c.name).join(', ')}`) : null,
         title('Why they feel this way'), line('Starting point: +50'),
-        ...factors(who, court.tax, court.laws).map(([label, v]) => line(`${label}: ${v > 0 ? '+' : ''}${v / 10}`)),
+        ...factors(who, court.tax, court.laws, date(data.tick).season).map(([label, v]) => line(`${label}: ${v > 0 ? '+' : ''}${v / 10}`)),
         recent.length ? title('Recent events') : null,
         ...recent.map(n => h('small', null, `Y${date(n.tick).year} ${date(n.tick).season} ${date(n.tick).day}: ${n.text}`)),
       ];
@@ -155,9 +155,11 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
     }
     if (building) {
       const residents = living.filter(z => z.home === buildingIndex);
-      const canUpgrade = !building.site && (building.level ?? 1) < 2 && ['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'mason'].includes(building.type);
+      const canUpgrade = !building.site && (building.level ?? 1) < 2 && ['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'sheep_farm', 'tailor_workshop', 'mason'].includes(building.type);
       const upCost = 10 * 3 + 5 * 5;
       const label = building.type.replace(/_/g, ' ');
+      const mStock = data.marketStock;
+      const woolP = data.woolPrice ?? 5, toolP = data.toolPrice ?? 12, clothP = data.clothesPrice ?? 14;
       return [
         h('button', { onClick: close }, 'Back to list (Esc)'),
         title(building.site ? `${label} under construction` : `${label} (Lv.${building.level ?? 1})`),
@@ -166,7 +168,20 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
           stock.wood < 10 || stock.stone < 5 || data.treasury < upCost ? 'Need 10 wood, 5 stone & coins' : '',
           'Houses +2 beds · warehouse +200 food cap · farm/mine +35% output') : null,
         ...(building.type === 'warehouse'
-          ? [line(`Food ${stock.food}, Wood ${stock.wood}, Stone ${stock.stone}, Tools ${stock.tools ?? 0}`)]
+          ? [line(`Food ${stock.food}, Wood ${stock.wood}, Stone ${stock.stone}, Wool ${stock.wool ?? 0}`),
+            h('small', null, `Market stores Tools (${mStock?.tools ?? 0}) & Clothes (${mStock?.clothes ?? 0})`)]
+          : building.type === 'market'
+            ? [
+              title('Market Storage'),
+              line(`Tools: ${mStock?.tools ?? 0} (${toolP}c each)`),
+              line(`Clothes: ${mStock?.clothes ?? 0} (${clothP}c each)`),
+              line(`Warehouse Wool: ${stock.wool ?? 0} (${woolP}c each)`),
+              h('small', null, 'Citizens buy tools & clothes here; crafters & tailors sell their goods into market storage.'),
+              act(`Buy 5 wool (${woolP * 5}c)`, { type: 'MARKET_BUY', good: 'wool', qty: 5 }, data.treasury < woolP * 5 ? 'Not enough coins' : ''),
+              act(`Stock 2 tools (${toolP * 2}c)`, { type: 'MARKET_BUY', good: 'tools', qty: 2 }, data.treasury < toolP * 2 ? 'Not enough coins' : ''),
+              act(`Stock 2 clothes (${clothP * 2}c)`, { type: 'MARKET_BUY', good: 'clothes', qty: 2 }, data.treasury < clothP * 2 ? 'Not enough coins' : ''),
+              ...living.filter(z => z.job === 'merchant').map(person),
+            ]
           : building.type === 'house'
             ? [line(`Beds: ${residents.length}/${(building.level ?? 1) >= 2 ? 6 : 4} · Pantry: ${data.pantries?.[buildingIndex] ?? 0}`), ...residents.map(person)]
             : building.type === 'farm'
@@ -178,7 +193,11 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
               : building.type === 'hunting_lodge'
                 ? [line(`Hunts deer (3), boars (4), rabbits (1), wolves (2) · ${(building.level ?? 1) >= 2 ? '3' : '2'} hunter slots`), ...living.filter(z => z.job === 'hunter').map(person)]
               : building.type === 'pasture'
-                ? [line(`Herd cap: ${(building.level ?? 1) >= 2 ? '6 sheep, 4 cows' : '4 sheep, 2 cows'} · ${(building.level ?? 1) >= 2 ? '3' : '2'} shepherd slots`), ...living.filter(z => z.job === 'shepherd').map(person)]
+                ? [line(`Herd cap: ${(building.level ?? 1) >= 2 ? '6 sheep, 4 cows' : '4 sheep, 2 cows'} · Sheep give meat & wool`), ...living.filter(z => z.job === 'shepherd').map(person)]
+              : building.type === 'sheep_farm'
+                ? [line(`Produces wool & meat (food) · Sheep cap: ${(building.level ?? 1) >= 2 ? 9 : 6} · +${(building.level ?? 1) >= 2 ? 2 : 1} shepherd slots`), ...living.filter(z => z.job === 'shepherd').map(person)]
+              : building.type === 'tailor_workshop'
+                ? [line(`Turns 2 wool into 1 clothes for the market · ${(building.level ?? 1) >= 2 ? '3' : '2'} tailor slots`), ...living.filter(z => z.job === 'tailor').map(person)]
               : building.type === 'mason'
                 ? [line(`Construction speed: +${(building.level ?? 1) >= 2 ? 45 : 25}% · ${((building.level ?? 1) >= 2 ? 3 : 2)} mason slots`), ...living.filter(z => z.job === 'mason').map(person)]
               : building.type === 'training_ground'
@@ -245,6 +264,31 @@ export function drawPanel({ who, animal, building, buildingIndex, node, data, se
       ...(['normal', 'high'] as DecreePriority[]).map(p => h('button', { 'aria-pressed': decreePriority === p, onClick: () => { decreePriority = p; } }, p))),
     decree('housing', 'Improve housing', living.every(c => c.home !== null) ? 'Everyone already has a home' : ''),
     decree('food', 'Increase food', stock.food >= living.length * 24 ? 'There is already 8 days of food' : ''),
+    title('Job Decrees (Extra Workers)'),
+    h('small', null, 'Add or remove royal bonus worker slots for any job (0 to +10).'),
+    court.jobDecrees?.some(j => j.bonus > 0)
+      ? h('button', { onClick: () => { send({ type: 'RESET_JOB_DECREES' }); showToast('Cleared extra job worker decrees'); } }, 'Reset all job decrees')
+      : null,
+    h('div', { class: 'job-decree-list' },
+      ...(court.jobDecrees ?? []).map(j => {
+        const name = j.job[0].toUpperCase() + j.job.slice(1);
+        const needText = j.missingBuilding ? `needs ${j.missingBuilding.replace(/_/g, ' ')}` : '';
+        return h('div', { key: j.job, class: 'job-decree-row' },
+          h('span', { class: 'job-decree-name', title: needText || `${name}: ${j.assigned} working of ${j.totalSlots} slots (${j.baseSlots} base${j.bonus ? ` + ${j.bonus} decreed` : ''})` },
+            name, needText ? h('small', null, `(${needText})`) : null),
+          h('span', { class: 'job-decree-count' }, `${j.assigned}/${j.totalSlots}${j.bonus ? ` (+${j.bonus})` : ''}`),
+          h('span', { class: 'job-decree-btns' },
+            h('button', {
+              disabled: j.bonus <= 0,
+              title: j.bonus > 0 ? `Remove 1 decreed ${j.job} slot` : 'No extra slots decreed',
+              onClick: () => { send({ type: 'JOB_DECREE', job: j.job, delta: -1 }); },
+            }, '−'),
+            h('button', {
+              disabled: j.bonus >= 10 || !!j.missingBuilding,
+              title: j.missingBuilding ? `Build a ${j.missingBuilding.replace(/_/g, ' ')} first` : j.bonus >= 10 ? 'Max +10 extra slots' : `Decree +1 extra ${j.job} slot`,
+              onClick: () => { send({ type: 'JOB_DECREE', job: j.job, delta: 1 }); },
+            }, '+')));
+      })),
     title(`Income tax ${court.tax}%`),
     line('Higher tax fills the treasury but lowers happiness. Changes every 5 days.'),
     h('div', { class: 'chips' },

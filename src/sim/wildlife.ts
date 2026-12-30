@@ -18,7 +18,7 @@ export const WILDLIFE: Record<AnimalKind, Spec> = {
   rabbit: { cap: 12, food: 1, terrains: [0, 4], interval: 14, fleeDist: 3, leash: 10 },
   boar: { cap: 5, food: 4, terrains: [2], interval: 26, fleeDist: 2, leash: 9 },
   wolf: { cap: 4, food: 2, terrains: [2], interval: 18, fleeDist: 5, leash: 16, predator: true },
-  sheep: { cap: 6, food: 1, terrains: [0, 4], interval: 28, fleeDist: 3, leash: 4, domestic: true },
+  sheep: { cap: 9, food: 1, terrains: [0, 4], interval: 28, fleeDist: 3, leash: 4, domestic: true },
   cow: { cap: 4, food: 2, terrains: [0, 4], interval: 34, fleeDist: 2, leash: 4, domestic: true },
 };
 
@@ -128,6 +128,27 @@ export function spawnLivestockAt(s: Sim, pasture: Building) {
   }
 }
 
+/** Spawns starter sheep when a sheep farm is completed. */
+export function spawnSheepAt(s: Sim, farm: Building) {
+  if (!s.animals) s.animals = [];
+  if (s.animalNextId === undefined) s.animalNextId = s.animals.reduce((m, a) => Math.max(m, a.id + 1), 0);
+  for (let i = 0; i < 3; i++) {
+    const pos = findPastureSpot(s, farm, s.animalNextId * 19 + i * 37);
+    s.animals.push({
+      id: s.animalNextId++,
+      kind: 'sheep',
+      x: pos.x,
+      y: pos.y,
+      alive: true,
+      state: 'graze',
+      food: WILDLIFE.sheep.food,
+      homeX: farm.door.x,
+      homeY: farm.door.y,
+      holder: null,
+    });
+  }
+}
+
 /** Daily breeding & cleanup. Wild species pause in Winter; sheltered livestock breed year-round. */
 export function dailyWildlife(s: Sim) {
   if (!s.animals) s.animals = [];
@@ -137,17 +158,22 @@ export function dailyWildlife(s: Sim) {
   const season = date(s.tick).season;
   const day = Math.floor(s.tick / DAY);
 
-  // Domestic livestock breed near a finished pasture (slower in Winter).
+  // Domestic livestock breed near a finished pasture or sheep farm (slower in Winter).
   const pasture = s.buildings.find(b => !b.site && b.type === 'pasture');
-  if (pasture) {
-    const lv2 = (pasture.level ?? 1) >= 2;
-    const caps: Record<'sheep' | 'cow', number> = lv2 ? { sheep: 6, cow: 4 } : { sheep: 4, cow: 2 };
+  const sheepFarm = s.buildings.find(b => !b.site && b.type === 'sheep_farm');
+  if (pasture || sheepFarm) {
+    const sheepHome = sheepFarm ?? pasture!;
+    const sheepCap = sheepFarm ? ((sheepFarm.level ?? 1) >= 2 ? 9 : 6) : ((pasture?.level ?? 1) >= 2 ? 6 : 4);
+    const cowCap = pasture ? ((pasture.level ?? 1) >= 2 ? 4 : 2) : 0;
     const rate = season === 'Winter' ? 15 : 30;
     for (const kind of DOMESTIC_KINDS) {
+      const home = kind === 'sheep' ? sheepHome : pasture;
+      const cap = kind === 'sheep' ? sheepCap : cowCap;
+      if (!home || cap <= 0) continue;
       const living = s.animals.filter(a => a.alive && a.kind === kind).length;
-      if (living >= caps[kind as 'sheep' | 'cow']) continue;
+      if (living >= cap) continue;
       if (roll(s.seed, day * 13 + kind.length, 707, 100) >= rate) continue;
-      const pos = findPastureSpot(s, pasture, day * 17 + s.animalNextId * 23);
+      const pos = findPastureSpot(s, home, day * 17 + s.animalNextId * 23);
       s.animals.push({
         id: s.animalNextId++,
         kind,
@@ -156,8 +182,8 @@ export function dailyWildlife(s: Sim) {
         alive: true,
         state: 'graze',
         food: WILDLIFE[kind].food,
-        homeX: pasture.door.x,
-        homeY: pasture.door.y,
+        homeX: home.door.x,
+        homeY: home.door.y,
         holder: null,
       });
     }

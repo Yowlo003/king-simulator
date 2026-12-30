@@ -33,10 +33,10 @@ export function createSim(seed: number, population = 25, mode: GameMode = 'kingd
     ...makeWildlife(seed, world),
     event: null as { key: string; until: number } | null,
     goals: [] as string[], seed, tick: 0, citizens, ...world, nodes: makeNodes(world),
-    stock: { food: startFood, wood: 40, stone: 30, tools: 0 },
-    produced: { food: 0, wood: 0, stone: 0, tools: 0 },
+    stock: { food: startFood, wood: 40, stone: 30, tools: 0, wool: 0, clothes: 0 },
+    produced: { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 },
     eaten: 0,
-    used: { food: 0, wood: 0, stone: 0, tools: 0 },
+    used: { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 },
     mode, difficulty,
     lastTickMs: 0, pathQueue: 0, pathExpansions: 0,
   };

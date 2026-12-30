@@ -11,7 +11,7 @@ function make(w: number, h: number, paint: (r: (c: string, x: number, y: number,
 }
 const SHIRT: Record<string, string> = {
   farmer: '#d8b23c', fisherman: '#3f9fc4', lumberjack: '#2f8f4e', miner: '#8c8c99', quarrier: '#6d6a75', builder: '#e0762f',
-  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', hunter: '#7a4b2a', shepherd: '#c9a66b', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
+  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', hunter: '#7a4b2a', shepherd: '#c9a66b', tailor: '#9b3b6e', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
 };
 const person = (shirt: string, step: number) => make(10, 14, r => {
   r('#1d1712', 2, 0, 6, 7); r('#e8b88a', 3, 2, 4, 4); r('#1d1712', 4, 3, 1, 1); r('#1d1712', 6, 3, 1, 1);
@@ -131,6 +131,31 @@ export function builtIn(): Record<string, Texture> {
       r('#c99f32', 30, 10, 10, 9); r('#e3c04a', 31, 10, 8, 4); r('#8a6238', 30, 14, 10, 1);
       // Small shed lean-to (bottom-left)
       r('#8a6238', 7, 29, 12, 10); r('#a97b48', 8, 27, 10, 4);
+    }),
+    'building.sheep_farm': make(48, 48, r => {
+      // Lush fenced sheep meadow with small wool barn
+      r('#709848', 2, 2, 44, 44);
+      r('#82ab55', 5, 5, 38, 38);
+      // Fence border
+      r('#5a3d22', 2, 2, 44, 3); r('#5a3d22', 2, 2, 3, 44);
+      r('#5a3d22', 43, 2, 3, 44); r('#5a3d22', 2, 43, 15, 3); r('#5a3d22', 31, 43, 15, 3);
+      // Timber wool barn (top-left)
+      r('#2a1d14', 6, 8, 18, 14); r('#b89b72', 7, 12, 16, 9); r('#8c4f38', 5, 7, 20, 6);
+      r('#4a2f1c', 12, 15, 5, 6);
+      // Stacked wool bales (right)
+      r('#e8e2d5', 30, 11, 8, 6); r('#f5f1e8', 31, 9, 6, 5);
+      r('#e8e2d5', 28, 20, 8, 6); r('#f5f1e8', 29, 18, 6, 5);
+      // Tiny resting sheep inside pen
+      r('#f5f1e8', 11, 30, 6, 4); r('#3d3833', 16, 31, 2, 2);
+      r('#f5f1e8', 25, 32, 6, 4); r('#3d3833', 30, 33, 2, 2);
+    }),
+    'building.tailor_workshop': house('#d9c8c0', '#7e3358', 48, r => {
+      // Striped cloth bolt awning & dye display
+      for (let x = 6; x < 42; x += 6) r(x % 12 === 0 ? '#9b3b6e' : '#f2ead3', x, 19, 6, 4);
+      // Hanging bolts of cloth outside
+      r('#4a2f1c', 6, 33, 10, 2);
+      r('#9b3b6e', 7, 35, 3, 7); r('#3f9fc4', 11, 35, 3, 7);
+      r('#e3c04a', 34, 34, 6, 8);
     }),
     'animal.wolf': make(16, 16, r => {
       r('#1d2b1855', 2, 13, 12, 2);

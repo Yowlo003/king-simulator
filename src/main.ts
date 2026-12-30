@@ -79,6 +79,7 @@ worker.onmessage = ({ data }: MessageEvent<FromSim>) => {
   drawHud(
     data.tick, speed, seed, setSpeed, newMap, data.stock, town,
     saveMenu(send, load, () => openStartMenu(seed), data.court.metrics),
+    data.marketStock,
   );
   list = data.buildings;
   nodesList = data.nodes;

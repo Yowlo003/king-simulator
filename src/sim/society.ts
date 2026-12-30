@@ -1,7 +1,7 @@
 import type { Citizen, Disaster, DisasterKind } from '../shared/types';
 import { DAY, date } from './clock';
 import { issue } from './government';
-import { pay } from './economy';
+import { buyClothes, pay } from './economy';
 import type { Sim } from './sim';
 
 export const society = () => ({
@@ -154,6 +154,8 @@ export function dailySociety(s: Sim) {
   for (const c of folk) {
     if (c.upset) c.upset = Math.max(0, c.upset - 10);
     if (c.toolDays && c.toolDays > 0 && c.job) c.toolDays--;
+    if (c.clothesDays && c.clothesDays > 0) c.clothesDays--;
+    if (!c.clothesDays) buyClothes(s, c);
   }
   courts(s, day);
   updateDisasters(s, day);

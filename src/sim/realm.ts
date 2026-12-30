@@ -28,16 +28,18 @@ function record(s: Sim, text: string) {
 }
 const shift = (k: Kingdom, by: number) => { k.relation = Math.max(-100, Math.min(100, k.relation + by)); };
 const declare = (s: Sim, k: Kingdom) => { k.state = 'war'; shift(k, -50); record(s, `War with ${k.name}`); };
+export const armyTarget = (s: Sim) => s.army + (s.jobDecrees?.soldier ?? 0);
 export const setArmy = (s: Sim, size: number) => {
   const next = Math.max(0, Math.min(6, size));
   if (next === s.army) return;
   s.army = next;
+  const target = armyTarget(s);
   // Dismiss excess soldiers right away; new recruits are hired gradually each day.
-  if (next < s.citizens.filter(c => c.alive && c.job === 'soldier').length) {
+  if (target < s.citizens.filter(c => c.alive && c.job === 'soldier').length) {
     muster(s, 6);
-    record(s, `Army reduced to ${next} soldier(s)`);
+    record(s, `Army reduced to ${target} soldier(s)`);
   } else {
-    record(s, `Ordered army target of ${next}: recruiting and training will begin`);
+    record(s, `Ordered army target of ${target}: recruiting and training will begin`);
   }
 };
 export const setPosture = (s: Sim, posture: ArmyPosture) => {
@@ -54,7 +56,7 @@ export function armyInfo(s: Sim): ArmyInfo {
     : 0;
   const hasTrainingGround = s.buildings.some(b => !b.site && b.type === 'training_ground');
   const gen = soldiers.find(c => c.id === s.officials.general) ?? [...soldiers].sort((a, b) => b.xp - a.xp)[0] ?? null;
-  const gear = 70 + Math.min(30, (s.stock.tools ?? 0) * 3) + (s.buildings.some(b => !b.site && b.type === 'barracks') ? 10 : 0);
+  const gear = 70 + Math.min(30, ((s.marketStock?.tools ?? 0) + (s.stock.tools ?? 0)) * 3) + (s.buildings.some(b => !b.site && b.type === 'barracks') ? 10 : 0);
   const morale = s.armyMorale ?? 80;
   const postureBonus = (s.armyPosture ?? 'garrison') === 'march' ? 1.15 : (s.armyPosture ?? 'garrison') === 'patrol' ? 1.05 : 1;
   // Untrained recruits fight at 40% effectiveness; fully trained soldiers at 100%.
@@ -62,7 +64,7 @@ export function armyInfo(s: Sim): ArmyInfo {
   const strength = Math.floor(effectiveCount * 12 * (gear / 100) * (morale / 80) * postureBonus);
   return {
     size: soldiers.length,
-    target: s.army,
+    target: armyTarget(s),
     trained,
     recruits,
     avgTraining,
@@ -114,24 +116,25 @@ export function deal(s: Sim, what: Deal, id: number) {
 export function muster(s: Sim, limit = 1) {
   const adults = s.citizens.filter(c => c.alive && c.age >= 16);
   let have = adults.filter(c => c.job === 'soldier').length;
+  const target = armyTarget(s);
   // Release excess soldiers immediately if army target was lowered.
-  if (have > s.army) {
+  if (have > target) {
     for (const c of adults) {
-      if (have <= s.army) break;
+      if (have <= target) break;
       if (c.job !== 'soldier') continue;
       release(s, c); c.job = null; c.goal = null; c.path = [];
       have--;
     }
     return;
   }
-  if (have >= s.army) return;
+  if (have >= target) return;
   const rank = (j: string | null) => j === null ? 0 : j === 'forager' ? 1 : 2;
   const candidates = adults
     .filter(c => !c.haul && !c.carry && c.job !== 'soldier' && c.job !== 'farmer' && c.job !== 'fisherman')
     .sort((a, b) => rank(a.job) - rank(b.job) || a.id - b.id);
   let hired = 0;
   for (const c of candidates) {
-    if (have >= s.army || hired >= limit) break;
+    if (have >= target || hired >= limit) break;
     release(s, c);
     c.job = 'soldier';
     c.training = c.training ?? 0;
@@ -168,7 +171,7 @@ function checkStageConditions(s: Sim, stage: string): string[] {
     if (!homed) unmet.push('Need 80% housed');
     if (!has('mine')) unmet.push('Need a mine');
     if (!s.kingdoms.some(k => k.state === 'treaty')) unmet.push('Need a trade treaty');
-    if (s.army < 3) unmet.push('Need an army of 3+');
+    if (armyTarget(s) < 3) unmet.push('Need an army of 3+');
   }
   return unmet;
 }

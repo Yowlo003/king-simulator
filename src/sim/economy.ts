@@ -4,14 +4,15 @@ import { steal } from './society';
 import { capacity } from './jobs';
 import type { Sim } from './sim';
 export type Wallet = { coins: number };
-const BASE: Stock = { food: 4, wood: 3, stone: 5, tools: 12 };
-const TARGET: Stock = { food: 500, wood: 60, stone: 30, tools: 15 };
+const BASE: Stock = { food: 4, wood: 3, stone: 5, tools: 12, wool: 5, clothes: 14 };
+const TARGET: Stock = { food: 500, wood: 60, stone: 30, tools: 15, wool: 40, clothes: 30 };
 
 export const economy = () => ({
   treasury: { coins: 1000 }, market: { coins: 500 },
+  marketStock: { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 } as Stock,
   firms: {
     soldier: { coins: 0 }, guard: { coins: 0 }, teacher: { coins: 0 }, merchant: { coins: 0 },
-    crafter: { coins: 0 }, forester: { coins: 0 }, mason: { coins: 0 }, hunter: { coins: 0 }, shepherd: { coins: 0 }, forager: { coins: 0 }, quarrier: { coins: 0 },
+    crafter: { coins: 0 }, forester: { coins: 0 }, mason: { coins: 0 }, hunter: { coins: 0 }, shepherd: { coins: 0 }, tailor: { coins: 0 }, forager: { coins: 0 }, quarrier: { coins: 0 },
     farmer: { coins: 50 }, fisherman: { coins: 50 }, lumberjack: { coins: 50 }, miner: { coins: 50 }, builder: { coins: 0 },
   },
   price: { ...BASE },
@@ -59,9 +60,59 @@ export function sell(s: Sim, c: Citizen, good: Good) {
   const qty = Math.min(c.carry, room, Math.floor(s.market.coins / price));
   if (!qty || !c.job) return;
   pay(s, s.market, s.firms[c.job], qty * price, 'goods');
-  s.stock[good] += qty; c.carry -= qty;
+  // Tools and clothes are sold into the market's own storage for citizens to buy.
+  if (good === 'tools' || good === 'clothes') {
+    if (!s.marketStock) s.marketStock = { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 };
+    s.marketStock[good] = (s.marketStock[good] ?? 0) + qty;
+  } else {
+    s.stock[good] += qty;
+  }
+  c.carry -= qty;
   const d = active(s, 'food');
   if (d && good === 'food') pay(s, d.escrow, c, Math.min(qty, d.escrow.coins), 'food subsidy');
+}
+
+/** Citizen buys a tool from the market storage for +25% output speed over 10 work days. */
+export function buyTool(s: Sim, c: Citizen): boolean {
+  if (!s.marketStock || (s.marketStock.tools ?? 0) < 1) return false;
+  const cost = s.price.tools ?? BASE.tools;
+  if (!pay(s, c, s.market, cost, 'tool')) return false;
+  s.marketStock.tools--;
+  s.used.tools = (s.used.tools ?? 0) + 1;
+  c.toolDays = 10;
+  return true;
+}
+
+/** Citizen (or parent for a child) buys warm clothing from the market storage. */
+export function buyClothes(s: Sim, c: Citizen): boolean {
+  if (!s.marketStock || (s.marketStock.clothes ?? 0) < 1) return false;
+  const cost = s.price.clothes ?? BASE.clothes;
+  const from = c.coins >= cost ? c
+    : c.age < 16 ? s.citizens.find(o => c.parents.includes(o.id) && o.alive && o.coins >= cost) ?? null
+    : partner(s, c, cost);
+  if (!from || !pay(s, from, s.market, cost, 'clothes')) return false;
+  s.marketStock.clothes--;
+  s.used.clothes = (s.used.clothes ?? 0) + 1;
+  c.clothesDays = 25;
+  return true;
+}
+
+/** Monarch orders wool (to warehouse) or tools/clothes (to market storage) using treasury coins. */
+export function marketBuy(s: Sim, good: 'wool' | 'tools' | 'clothes', qty: number) {
+  if (qty <= 0 || !Number.isInteger(qty)) return;
+  const unit = s.price[good] ?? BASE[good];
+  const cost = unit * qty;
+  if (!pay(s, s.treasury, s.market, cost, `buy ${good}`)) return;
+  if (!s.marketStock) s.marketStock = { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 };
+  if (good === 'wool') {
+    s.stock.wool = (s.stock.wool ?? 0) + qty;
+    s.produced.wool = (s.produced.wool ?? 0) + qty;
+  } else {
+    s.marketStock[good] = (s.marketStock[good] ?? 0) + qty;
+    s.produced[good] = (s.produced[good] ?? 0) + qty;
+  }
+  s.log.unshift({ id: ++s.noteId, tick: s.tick, text: `Purchased ${qty} ${good} for ${cost} coins` });
+  if (s.log.length > 100) s.log.pop();
 }
 /** Broke and very hungry citizens are fed at the treasury's expense. */
 const mealFoodTax = (s: Sim) => Math.floor(s.price.food * (s.laws?.foodTax ?? 0) / 100);
@@ -140,8 +191,9 @@ export function dailyMoney(s: Sim) {
     if (holder?.alive) pay(s, s.treasury, holder, Math.min(10, Math.floor((35 - tMeta.honesty) / 3)), 'embezzled');
   }
   for (const g of Object.keys(BASE) as Good[]) {
-    const goal = Math.round(BASE[g] * Math.min(3, Math.max(0.5, TARGET[g] / Math.max(1, s.stock[g]))));
-    const limit = Math.max(1, Math.floor(s.price[g] / 10));
-    s.price[g] += Math.max(-limit, Math.min(limit, goal - s.price[g]));
+    const supply = (s.stock[g] ?? 0) + (g === 'tools' || g === 'clothes' ? (s.marketStock?.[g] ?? 0) : 0);
+    const goal = Math.round(BASE[g] * Math.min(3, Math.max(0.5, TARGET[g] / Math.max(1, supply))));
+    const limit = Math.max(1, Math.floor((s.price[g] ?? BASE[g]) / 10));
+    s.price[g] = (s.price[g] ?? BASE[g]) + Math.max(-limit, Math.min(limit, goal - (s.price[g] ?? BASE[g])));
   }
 }

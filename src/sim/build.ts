@@ -3,7 +3,7 @@ import { makeGrid } from './path';
 import { connectRoad } from './settle';
 import { pay, builderPay, fund } from './economy';
 import { hire } from './jobs';
-import { spawnLivestockAt } from './wildlife';
+import { spawnLivestockAt, spawnSheepAt } from './wildlife';
 import type { Sim } from './sim';
 export const COST = { wood: 20, stone: 5 }, WORK = 600, BEDS = 4;
 const GOODS = ['wood', 'stone'] as const;
@@ -21,6 +21,8 @@ export const BUILDING_COST: Partial<Record<BuildingType, { wood: number; stone: 
   forester_lodge: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
   hunting_lodge: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
   pasture: { wood: 15, stone: 0, work: 420, w: 3, h: 3 },
+  sheep_farm: { wood: 15, stone: 5, work: 420, w: 3, h: 3 },
+  tailor_workshop: { wood: 20, stone: 5, work: 540, w: 3, h: 3 },
   mason: { wood: 15, stone: 10, work: 480, w: 3, h: 3 },
   farm: { wood: 15, stone: 0, work: 480, w: 3, h: 3 },
   mine: { wood: 20, stone: 0, work: 540, w: 3, h: 3 },
@@ -103,6 +105,8 @@ export function govern(s: Sim) {
     : !has('forester_lodge') && s.stock.wood >= 15 && s.stock.stone >= 5 && folk.some(c => c.job === 'forester') ? 'forester_lodge'
     : !has('hunting_lodge') && s.stock.wood >= 15 && s.stock.stone >= 5 && (s.animals?.some(a => a.alive) ?? false) && (s.stock.food < folk.length * 16 || folk.length >= 26) ? 'hunting_lodge'
     : !has('pasture') && s.stock.wood >= 15 && (s.stock.food < folk.length * 18 || folk.length >= 26) ? 'pasture'
+    : !has('sheep_farm') && s.stock.wood >= 15 && s.stock.stone >= 5 && folk.length >= 26 ? 'sheep_farm'
+    : !has('tailor_workshop') && s.stock.wood >= 20 && s.stock.stone >= 5 && (has('sheep_farm') || has('pasture')) ? 'tailor_workshop'
     : !has('mason') && s.stock.wood >= 15 && s.stock.stone >= 10 && folk.length >= 28 ? 'mason'
     : s.stock.wood >= 25 && s.stock.stone >= 10 && s.treasury.coins >= 200 ? (
       !has('market') ? 'market'
@@ -115,7 +119,7 @@ export function govern(s: Sim) {
     ) : null;
   if (!type) return;
   const spec = BUILDING_COST[type] ?? { w: 3, h: 3 };
-  const prefer = type === 'farm' || type === 'pasture' ? 4 : type === 'mine' || type === 'mason' ? 3 : type === 'forester_lodge' || type === 'hunting_lodge' ? 2 : undefined;
+  const prefer = type === 'farm' || type === 'pasture' || type === 'sheep_farm' ? 4 : type === 'mine' || type === 'mason' ? 3 : type === 'forester_lodge' || type === 'hunting_lodge' ? 2 : undefined;
   const spot = findSite(s, spec.w, spec.h, prefer);
   if (!spot) return;
   s.grid = spot.grid;
@@ -129,7 +133,7 @@ export function govern(s: Sim) {
 export function upgradeBuilding(s: Sim, index: number) {
   const b = s.buildings[index];
   if (!b || b.site || (b.level ?? 1) >= 2) return;
-  if (!['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'mason'].includes(b.type)) return;
+  if (!['house', 'warehouse', 'workshop', 'granary', 'farm', 'mine', 'forester_lodge', 'hunting_lodge', 'pasture', 'sheep_farm', 'tailor_workshop', 'mason'].includes(b.type)) return;
   const wood = 10, stone = 5, coins = wood * s.price.wood + stone * s.price.stone;
   if (s.stock.wood < wood || s.stock.stone < stone || s.treasury.coins < coins) return;
   if (!pay(s, s.treasury, s.market, coins, 'upgrade')) return;
@@ -163,9 +167,9 @@ const supplied = (s: Sim) => {
 };
 export const hasBuildWork = (s: Sim) => {
   if (needed(s) || supplied(s)) return true;
-  // Idle builders craft tools at a finished workshop if materials are plentiful.
+  // Idle builders craft tools for the market at a finished workshop if materials are plentiful.
   return s.buildings.some(b => !b.site && b.type === 'workshop')
-    && s.stock.tools < 15 && s.stock.wood >= 12 && s.stock.stone >= 8;
+    && (s.marketStock?.tools ?? 0) < 15 && s.stock.wood >= 12 && s.stock.stone >= 8;
 };
 
 export function planBuild(s: Sim, c: Citizen): { target: Pos; ticks: number; why: string } {
@@ -174,8 +178,8 @@ export function planBuild(s: Sim, c: Citizen): { target: Pos; ticks: number; why
   if (needed(s)) return { target: store, ticks: 5, why: 'Collecting building materials' };
   if (b && supplied(s)) return { target: b.door, ticks: 30, why: `Building a ${b.type}` };
   const workshop = s.buildings.find(o => !o.site && o.type === 'workshop');
-  if (workshop && s.stock.tools < 15 && s.stock.wood >= 12 && s.stock.stone >= 8) {
-    return { target: workshop.door, ticks: (workshop.level ?? 1) >= 2 ? 45 : 60, why: 'Crafting tools at the workshop' };
+  if (workshop && (s.marketStock?.tools ?? 0) < 15 && s.stock.wood >= 12 && s.stock.stone >= 8) {
+    return { target: workshop.door, ticks: (workshop.level ?? 1) >= 2 ? 45 : 60, why: 'Crafting tools for the market' };
   }
   return { target: store, ticks: 30, why: 'Waiting for a project' };
 }
@@ -194,10 +198,11 @@ export function finishBuild(s: Sim, c: Citizen) {
     s.stock[load.good] -= load.qty; c.haul = load; return;
   }
   const workshop = s.buildings.find(o => !o.site && o.type === 'workshop');
-  if (!b && workshop && at(workshop.door) && s.stock.wood >= 2 && s.stock.stone >= 1 && s.stock.tools < 15) {
+  if (!b && workshop && at(workshop.door) && s.stock.wood >= 2 && s.stock.stone >= 1 && (s.marketStock?.tools ?? 0) < 15) {
     s.stock.wood -= 2; s.used.wood += 2;
     s.stock.stone -= 1; s.used.stone += 1;
-    s.stock.tools = (s.stock.tools ?? 0) + 1;
+    if (!s.marketStock) s.marketStock = { food: 0, wood: 0, stone: 0, tools: 0, wool: 0, clothes: 0 };
+    s.marketStock.tools = (s.marketStock.tools ?? 0) + 1;
     s.produced.tools = (s.produced.tools ?? 0) + 1;
     builderPay(s, c);
     return;
@@ -212,6 +217,7 @@ export function finishBuild(s: Sim, c: Citizen) {
   delete b.site;
   s.roads = connectRoad(s.roads ?? [], b.door, store);
   if (b.type === 'pasture') spawnLivestockAt(s, b);
+  if (b.type === 'sheep_farm') spawnSheepAt(s, b);
   if (b.type !== 'house') { hire(s); return; }
   const index = s.buildings.indexOf(b);
   s.citizens.filter(o => o.alive && o.home === null).slice(0, BEDS).forEach(o => { o.home = index; });

@@ -32,9 +32,9 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 
 ### Autonomous Simulation
 - **Utility AI citizens** with hunger, energy, health, happiness, relationships, skills, education, and traceable decision reasons.
-- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `quarrier`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forester`, `mason`, `hunter`, `shepherd`, `forager`, and `soldier` with population-scaled slots and nearest-node work selection.
-- **Dynamic gathering, forestry, wildlife & livestock**: lumberjacks dynamically claim any reachable forest tree, miners dynamically claim any reachable stone outcrop, `forester` workers replant stumps and plant new saplings around the `forester_lodge` (Banished-style), ambient wildlife (`deer`, `rabbit`, `boar`) and `wolf` predators roam/flee/breed seasonally (wolves are deterred by guards, soldiers, and hunters), `hunter` workers hunt wild prey from a `hunting_lodge`, and `shepherd` workers tend domestic `sheep` and `cow` herds at a `pasture`.
-- **Autonomous construction & upgrades**: houses, warehouse, school, guardpost, market, workshop, well, granary, jail, barracks, `training_ground`, `forester_lodge`, `mason`, `hunting_lodge`, `pasture`, placed `farm` (near fertile land), and placed `mine` (near stone, unlimited stone source). Connecting dirt roads boost walking speed by 30%, and key buildings upgrade to Lv.2.
+- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `quarrier`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forester`, `mason`, `hunter`, `shepherd`, `tailor`, `forager`, and `soldier` with population-scaled slots, nearest-node work selection, and **Job Decrees** (`0..+10` bonus slots for any job).
+- **Dynamic gathering, forestry, wildlife & livestock**: lumberjacks dynamically claim any reachable forest tree (no natural regrowth — `forester` workers replant slow-growing saplings), miners dynamically claim any reachable stone outcrop, ambient wildlife (`deer`, `rabbit`, `boar`) and `wolf` predators roam/flee/breed seasonally, `hunter` workers hunt wild prey from a `hunting_lodge`, `shepherd` workers tend `sheep` (wool + meat) and `cow` herds at a `sheep_farm` or `pasture`, and `tailor` workers turn wool into `clothes` sold into **Market Storage** alongside `tools` for citizens to buy.
+- **Autonomous construction & upgrades**: houses, warehouse, school, guardpost, market, workshop, well, granary, jail, barracks, `training_ground`, `forester_lodge`, `mason`, `hunting_lodge`, `pasture`, `sheep_farm`, `tailor_workshop`, placed `farm` (near fertile land), and placed `mine` (near stone, unlimited stone source). Connecting dirt roads boost walking speed by 30%, and key buildings upgrade to Lv.2.
 - **Conservation-safe economy**: coin and good conservation across wallets, market pricing, household pantries, wages, taxes, savings levy, building upkeep, and a treasury income/expense ledger.
 - **Seasons, weather & disasters**: Spring/Summer/Autumn/Winter, rain, storm, drought, snow, and fire/flood/disease disasters with warnings and paid preparation.
 - **Dynasty, military & diplomacy**: royal succession (`eldest`, `appointed`, `council`), legitimacy, gradual army recruitment with `0–100%` soldier training at the `training_ground`, army posture/morale/gear, named Generals, and neighboring kingdoms with temperaments, distrust, treaties, trade, and war.
@@ -44,9 +44,9 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 - **Start menu**: new game, continue saved game, custom or random seed, **Kingdom / Spectator / Sandbox** modes, **Easy / Normal / Hard** difficulty, and SFX/music volume controls.
 - **Stats Dashboard**: SVG sparkline charts for population, food, treasury, and happiness, council accuracy report, stage progress, and treasury ledger.
 - **Royal Council**: appoint or replace the Governor, Treasurer, and General with visible skill ranges, honesty, and flaws, plus treasurer `Audit`.
-- **Laws & decrees**: income tax, food tax, rationing, curfew, child schooling, theft penalties, housing/food decrees with priority and escrow budgets.
+- **Laws & decrees**: income tax, food tax, rationing, curfew, child schooling, theft penalties, housing/food decrees with priority and escrow budgets, plus **Job Decrees** (`0..+10` extra worker slots for any job).
 - **Map & controls**: interactive minimap, toast notifications, dismissible alerts, citizen/building/node inspection, procedural medieval music & SFX, and responsive mobile/touch layout.
-- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v13** with automatic migration from v1–v12 saves.
+- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v15** with automatic migration from v1–v14 saves.
 
 ---
 

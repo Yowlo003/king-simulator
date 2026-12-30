@@ -1,15 +1,15 @@
 import type {
   CandidateInfo, Citizen, CouncilReport, Court, Decree, DecreeKind, DecreePriority,
-  Laws, Office, OfficialFlaw, OfficialInfo,
+  Job, JobSlotInfo, Laws, Office, OfficialFlaw, OfficialInfo,
 } from '../shared/types';
 import { DEFAULT_LAWS, factors } from '../shared/happiness';
 import { govern } from './build';
 import { eventView } from './events';
 import { goalView } from './goals';
 import { pay, salary } from './economy';
-import { release } from './jobs';
-import { DAY } from './clock';
-import { armyInfo, stageInfo } from './realm';
+import { JOBS, baseSlots, hire, missingBuildingFor, release, slots } from './jobs';
+import { DAY, date } from './clock';
+import { armyInfo, armyTarget, muster, stageInfo } from './realm';
 import type { Sim } from './sim';
 
 const OFFICES = ['governor', 'treasurer'] as const;
@@ -28,6 +28,7 @@ const competence = (s: Sim, id: number) => {
 
 export const government = () => ({
   tax: 10, taxSince: -5 * DAY, decrees: [] as Decree[],
+  jobDecrees: {} as Partial<Record<Job, number>>,
   officials: { governor: 0, treasurer: 1 } as Record<Office, number>,
   officialMeta: {
     governor: { competence: 55, honesty: 75, flaw: 'steady' as OfficialFlaw, appointedTick: 0 },
@@ -113,6 +114,64 @@ export function cancelDecree(s: Sim, kind: DecreeKind) {
   if (d) finish(s, d, 'Cancelled', 'Cancelled by the monarch');
 }
 
+export const MAX_JOB_DECREE = 10;
+/** Royal decree adjusting extra worker slots for any job (0..10 bonus slots). */
+export function setJobDecree(s: Sim, job: Job, delta: number) {
+  if (!(job in JOBS) || !delta) return;
+  if (!s.jobDecrees) s.jobDecrees = {};
+  const prev = s.jobDecrees[job] ?? 0;
+  const next = Math.max(0, Math.min(MAX_JOB_DECREE, prev + Math.trunc(delta)));
+  if (next === prev) return;
+  if (next === 0) delete s.jobDecrees[job];
+  else s.jobDecrees[job] = next;
+  if (job === 'soldier') {
+    muster(s, next < prev ? 6 : 1);
+  } else if (next > prev) {
+    hire(s);
+  } else {
+    const cap = slots(s, job);
+    const workers = alive(s).filter(c => c.job === job && !c.haul && !c.carry).sort((a, b) => b.id - a.id);
+    let count = alive(s).filter(c => c.job === job).length;
+    for (const w of workers) {
+      if (count <= cap) break;
+      release(s, w);
+      w.job = null; w.goal = null; w.path = [];
+      count--;
+    }
+  }
+  const label = job === 'soldier' ? 'soldier' : job;
+  s.log.unshift({
+    id: ++s.noteId, tick: s.tick,
+    text: next > prev
+      ? `Royal decree: +${next - prev} extra ${label} worker slot(s) (bonus: +${next})`
+      : `Royal decree: reduced extra ${label} slots to +${next}`,
+  });
+  if (s.log.length > 100) s.log.pop();
+}
+
+/** Clears all royal extra-worker job decrees. */
+export function resetJobDecrees(s: Sim) {
+  if (!s.jobDecrees || !Object.keys(s.jobDecrees).length) return;
+  s.jobDecrees = {};
+  muster(s, 6);
+  s.log.unshift({ id: ++s.noteId, tick: s.tick, text: 'Royal decree: cleared all extra job worker slots' });
+  if (s.log.length > 100) s.log.pop();
+}
+
+function buildJobSlots(s: Sim): JobSlotInfo[] {
+  const folk = alive(s);
+  return (Object.keys(JOBS) as Job[]).map(job => {
+    const assigned = folk.filter(c => c.job === job).length;
+    const bonus = s.jobDecrees?.[job] ?? 0;
+    if (job === 'soldier') {
+      return { job, assigned, baseSlots: s.army, bonus, totalSlots: armyTarget(s) };
+    }
+    const missingBuilding = missingBuildingFor(s, job);
+    const base = baseSlots(s, job);
+    return { job, assigned, baseSlots: base, bonus, totalSlots: missingBuilding ? 0 : base + bonus, missingBuilding };
+  });
+}
+
 export function reviewDecrees(s: Sim) {
   for (const d of s.decrees) {
     if (!RUNNING.includes(d.state)) continue;
@@ -188,8 +247,9 @@ export function dailyCourt(s: Sim) {
   }
   aiMonarch(s);
   const laws = s.laws ?? DEFAULT_LAWS;
+  const season = date(s.tick).season;
   for (const c of alive(s)) {
-    const target = factors(c, s.tax, laws).reduce((n, f) => n + f[1], 500);
+    const target = factors(c, s.tax, laws, season).reduce((n, f) => n + f[1], 500);
     c.happiness += Math.max(-100, Math.min(100, Math.max(0, Math.min(1000, target)) - c.happiness));
   }
 }
@@ -248,6 +308,7 @@ export function court(s: Sim): Court {
     tax: s.tax,
     taxWait: Math.max(0, Math.ceil((s.taxSince + 5 * DAY - s.tick) / DAY)),
     decrees: s.decrees,
+    jobDecrees: buildJobSlots(s),
     weather: s.weather,
     goals: goalView(s),
     event: eventView(s),
