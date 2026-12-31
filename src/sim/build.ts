@@ -147,7 +147,7 @@ export function upgradeBuilding(s: Sim, index: number) {
   }
 }
 
-function needed(s: Sim) {
+export function needed(s: Sim) {
   const b = current(s);
   if (!b) return null;
   const need = costOf(b);
@@ -159,6 +159,7 @@ function needed(s: Sim) {
   }
   return null;
 }
+export const currentSite = (s: Sim) => current(s);
 const supplied = (s: Sim) => {
   const b = current(s);
   if (!b) return false;

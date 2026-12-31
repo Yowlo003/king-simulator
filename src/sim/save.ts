@@ -3,7 +3,7 @@ import { dynasty } from './dynasty';
 import { realm } from './realm';
 import { makeGrid } from './path';
 import type { Sim } from './sim';
-export const VERSION = 15;
+export const VERSION = 16;
 /** Upgrades a save from the keyed version to the next one. */
 const migrations: Record<number, (state: any) => any> = {
   1: old => ({
@@ -91,6 +91,10 @@ const migrations: Record<number, (state: any) => any> = {
     price: { wool: 5, clothes: 14, ...old.price },
     firms: { tailor: { coins: 0 }, ...old.firms },
     citizens: old.citizens.map((c: object) => ({ clothesDays: 0, ...c })),
+  }),
+  15: old => ({
+    ...old,
+    firms: { laborer: { coins: 0 }, ...old.firms },
   }),
 };
 

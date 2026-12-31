@@ -58,7 +58,7 @@ Target under 200 ms at 500 citizens, compression off the main thread.
 Snapshot, storage, autosave, migration. Assets: `ui.save`.
 
 ## As-built updates
-- Current save format version is **15**, with sequential migrations from `v1` through `v14`:
+- Current save format version is **16**, with sequential migrations from `v1` through `v15`:
   - `1 → 2`: `weather`, `factions`, citizen `xp`/`spouse`/`thefts`.
   - `2 → 3`: dynasty fields, citizen `age`/`parents`.
   - `3 → 4`: `crimes`, `guard`/`teacher` firms.
@@ -73,4 +73,5 @@ Snapshot, storage, autosave, migration. Assets: `ui.save`.
   - `12 → 13`: `shepherd` firm.
   - `13 → 14`: `jobDecrees` (`Partial<Record<Job, number>>`).
   - `14 → 15`: `marketStock` (migrating existing `stock.tools`), `wool`/`clothes` goods & prices, `tailor` firm, and citizen `clothesDays`.
+  - `15 → 16`: `laborer` firm.
 - See [AS-BUILT.md](AS-BUILT.md).

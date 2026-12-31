@@ -128,7 +128,7 @@ export function muster(s: Sim, limit = 1) {
     return;
   }
   if (have >= target) return;
-  const rank = (j: string | null) => j === null ? 0 : j === 'forager' ? 1 : 2;
+  const rank = (j: string | null) => j === null ? 0 : j === 'laborer' ? 1 : j === 'forager' ? 2 : 3;
   const candidates = adults
     .filter(c => !c.haul && !c.carry && c.job !== 'soldier' && c.job !== 'farmer' && c.job !== 'fisherman')
     .sort((a, b) => rank(a.job) - rank(b.job) || a.id - b.id);

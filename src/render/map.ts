@@ -105,7 +105,7 @@ export async function createMapView(select: (id: number | null, tile: { x: numbe
   const COLOR: Record<string, number> = {
     farmer: 0xe3c04a, fisherman: 0x6fc3df, lumberjack: 0x2f8f4e, miner: 0xb9b9c4, quarrier: 0x6d6a75,
     builder: 0xe8793a, guard: 0xc0392b, teacher: 0x9b6bd0, merchant: 0xd49a2a,
-    crafter: 0xa86b3a, forester: 0x1e6b3a, mason: 0xa5a8b0, hunter: 0x7a4b2a, shepherd: 0xc9a66b, tailor: 0x9b3b6e, forager: 0x6ea35a, soldier: 0x34495e,
+    crafter: 0xa86b3a, forester: 0x1e6b3a, mason: 0xa5a8b0, hunter: 0x7a4b2a, shepherd: 0xc9a66b, tailor: 0x9b3b6e, laborer: 0x8b8459, forager: 0x6ea35a, soldier: 0x34495e,
   };
   const waterOffset = (x: number, y: number) => {
     if (!curMap) return { dx: 0, dy: 0 };

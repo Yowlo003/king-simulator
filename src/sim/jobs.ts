@@ -1,7 +1,7 @@
 import { SIZE, type Citizen, type Good, type Job, type Node, type Pos } from '../shared/types';
 import { neighbors } from './path';
 import { DAY } from './clock';
-import { planBuild, finishBuild } from './build';
+import { planBuild, finishBuild, needed, currentSite, costOf } from './build';
 import { buyTool, sell, servicePay } from './economy';
 import { active } from './government';
 import { workTicks } from './society';
@@ -25,6 +25,7 @@ export const JOBS: Record<Job, Def> = {
   hunter: { good: 'food', ticks: 75, slots: 2, size: 0, sites: 0, cap: 600 },
   shepherd: { good: 'food', ticks: 70, slots: 2, size: 0, sites: 0, cap: 600 },
   tailor: { good: 'clothes', ticks: 75, slots: 2, size: 0, sites: 0, cap: 30 },
+  laborer: { good: 'wood', ticks: 95, slots: 4, size: 0, sites: 0, cap: 80 },
   forager: { good: 'food', ticks: 90, slots: 6, size: 0, sites: 0, cap: 600 },
   soldier: { good: 'wood', ticks: 60, slots: 0, size: 0, sites: 0, cap: Infinity },
 };
@@ -35,7 +36,7 @@ export function makeNodes(w: ReturnType<typeof startWorld>): Node[] {
   const start = w.buildings[0].door.y * SIZE + w.buildings[0].door.x;
   const order = [start], seen = new Set(order), nodes: Node[] = [];
   const count: Record<Job, number> = {
-    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, hunter: 0, shepherd: 0, tailor: 0, forager: 0, soldier: 0,
+    farmer: 0, fisherman: 0, lumberjack: 0, miner: 0, quarrier: 0, builder: 0, guard: 0, teacher: 0, merchant: 0, crafter: 0, forester: 0, mason: 0, hunter: 0, shepherd: 0, tailor: 0, laborer: 0, forager: 0, soldier: 0,
   };
   const doors = new Set(w.buildings.map(b => b.door.y * SIZE + b.door.x));
   const beside = (i: number, t: number) => {
@@ -109,6 +110,7 @@ export const baseSlots = (s: Sim, j: Job) => {
   const extra = Math.max(0, s.citizens.filter(c => c.alive).length - 25);
   const scale = j === 'farmer' ? Math.floor(extra / 6)
     : j === 'fisherman' || j === 'lumberjack' || j === 'builder' ? Math.floor(extra / 12)
+    : j === 'laborer' ? Math.floor(extra / 10)
     : j === 'miner' ? Math.floor(extra / 15)
     : 0;
   const farmB = s.buildings.find(b => !b.site && b.type === 'farm');
@@ -143,7 +145,7 @@ export const capacity = (s: Sim, job: Job) => {
   }
   return JOBS[job].cap;
 };
-/** Picks the open job that needs workers most (food first when low, then empty/lowest fill ratio, forager last). */
+/** Picks the open job that needs workers most (food first when low, then empty/lowest fill ratio, laborer/forager last). */
 function pickOpenJob(s: Sim, counts: Record<Job, number>): Job | undefined {
   const living = s.citizens.filter(c => c.alive).length;
   const foodLow = s.stock.food < living * 12;
@@ -154,6 +156,7 @@ function pickOpenJob(s: Sim, counts: Record<Job, number>): Job | undefined {
     if (j === 'forager') return 10;
     const cap = slots(s, j);
     const decreed = (s.jobDecrees?.[j] ?? 0) > 0;
+    if (j === 'laborer') return decreed ? counts[j] / Math.max(1, cap) : 5 + counts[j] / Math.max(1, cap);
     // Empty jobs always get filled first so no building or profession sits abandoned.
     if (counts[j] === 0) return decreed ? -5 : -2;
     const ratio = counts[j] / Math.max(1, cap);
@@ -162,7 +165,7 @@ function pickOpenJob(s: Sim, counts: Record<Job, number>): Job | undefined {
   return open.sort((a, b) => score(a) - score(b))[0];
 }
 
-/** Fills open slots proportionally across all jobs instead of dumping everyone into farmer. */
+/** Fills open slots proportionally across all jobs, using laborers as a Banished-style backup pool. */
 export function hire(s: Sim) {
   const counts = Object.fromEntries((Object.keys(JOBS) as Job[]).map(j => [j, 0])) as Record<Job, number>;
   let living = 0;
@@ -178,23 +181,23 @@ export function hire(s: Sim) {
     c.job = job;
     counts[job]++;
   }
-  // Rebalance surplus workers (e.g. old saves with 33/17 farmers or foragers) into empty/needed jobs.
-  if (s.stock.food < living * 12) return;
-  const needed = (Object.keys(JOBS) as Job[]).filter(j => j !== 'soldier' && j !== 'forager' && counts[j] < slots(s, j));
-  if (!needed.length) return;
+  // Rebalance backup workers (laborers/foragers) and surplus over-capped workers into empty/needed specialist jobs.
   const target = pickOpenJob(s, counts);
-  if (!target || target === 'forager') return;
-  // First pull from jobs over their current slot cap (or foragers), then from well-staffed farmers if target is empty.
+  if (!target || target === 'forager' || target === 'laborer') return;
+  const foodSafe = s.stock.food >= living * 12;
   const donorJob = (Object.keys(JOBS) as Job[])
     .filter(j => j !== 'soldier' && j !== target && (
-      (j === 'forager' && counts[j] > 0)
-      || counts[j] > slots(s, j)
-      || (counts[target] === 0 && j === 'farmer' && counts[j] > 6 && s.stock.food >= living * 16)
-      || (counts[target] === 0 && counts[j] >= 4 && counts[j] / Math.max(1, slots(s, j)) >= 0.8)
+      (j === 'laborer' && counts[j] > 0)
+      || (j === 'forager' && counts[j] > 0)
+      || (foodSafe && counts[j] > slots(s, j))
+      || (foodSafe && counts[target] === 0 && j === 'farmer' && counts[j] > 6 && s.stock.food >= living * 16)
+      || (foodSafe && counts[target] === 0 && counts[j] >= 4 && counts[j] / Math.max(1, slots(s, j)) >= 0.8)
     ))
     .sort((a, b) => {
       if (a === 'forager') return -1;
       if (b === 'forager') return 1;
+      if (a === 'laborer') return -1;
+      if (b === 'laborer') return 1;
       return (counts[b] - slots(s, b)) - (counts[a] - slots(s, a)) || counts[b] - counts[a];
     })[0];
   if (!donorJob) return;
@@ -395,6 +398,50 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
     }
     return { target: pasture?.door ?? store, ticks: 40, why: !pasture ? 'Waiting for a pasture' : s.stock.food >= cap ? 'Food storage is full' : 'Watching the pasture' };
   }
+  if (c.job === 'laborer') {
+    const site = currentSite(s);
+    // Priority 1: deliver whatever is already being hauled (to building site if open, else warehouse).
+    if (c.haul) {
+      if (site && site.site![c.haul.good] < costOf(site)[c.haul.good]) {
+        return { target: site.door, ticks: 5, why: `Hauling ${c.haul.good} to the building site` };
+      }
+      return { target: store, ticks: 5, why: `Delivering ${c.haul.good} to the warehouse` };
+    }
+    // Priority 2: pick up building materials for an active construction site (freeing builders to hammer).
+    if (site && needed(s)) {
+      return { target: store, ticks: 5, why: 'Hauling materials for builders' };
+    }
+    // Priority 3: clear nearby trees/stone when stock is low (slower than specialists; leaves stumps for foresters).
+    const needWood = s.stock.wood < 40;
+    const needStone = s.stock.stone < 20;
+    if (shift(s.tick) && (needWood || needStone)) {
+      const wantJob: Job | null = needWood && (s.stock.wood <= s.stock.stone * 2 || !needStone) ? 'lumberjack' : needStone ? 'miner' : null;
+      if (wantJob) {
+        let bestIdx = -1, bestDist = Infinity;
+        for (let k = 0; k < s.nodes.length; k++) {
+          const n = s.nodes[k];
+          if (n.job !== wantJob || n.amount <= 0 || n.holder !== null) continue;
+          const d = Math.abs(n.x - c.x) + Math.abs(n.y - c.y);
+          if (d < bestDist) { bestDist = d; bestIdx = k; }
+        }
+        if (bestIdx < 0 && wantJob === 'lumberjack') bestIdx = claimForestTree(s, c);
+        if (bestIdx < 0 && wantJob === 'miner') bestIdx = claimStoneRock(s, c);
+        if (bestIdx >= 0) {
+          s.nodes[bestIdx].holder = c.id;
+          c.node = bestIdx;
+          const slowTicks = wantJob === 'lumberjack' ? 95 : 115;
+          return {
+            target: s.nodes[bestIdx],
+            ticks: workTicks(s, c, slowTicks),
+            why: wantJob === 'lumberjack' ? 'Clearing trees for wood' : 'Clearing loose stone',
+          };
+        }
+      }
+    }
+    const finished = s.buildings.filter(b => !b.site);
+    const roam = finished[(c.id * 9 + Math.floor(s.tick / 120)) % finished.length]?.door ?? store;
+    return { target: roam, ticks: 40, why: 'Helping around town' };
+  }
   if (c.job === 'forager') {
     const cap = capacity(s, 'forager');
     if (c.carry >= 5 || !shift(s.tick) || s.stock.food >= cap) {
@@ -557,6 +604,42 @@ export function finishWork(s: Sim, c: Citizen) {
         s.stock.wool = (s.stock.wool ?? 0) + 1;
         s.produced.wool = (s.produced.wool ?? 0) + 1;
       }
+    }
+    return;
+  }
+  if (c.job === 'laborer') {
+    const site = currentSite(s);
+    if (c.haul) {
+      if (site && site.site![c.haul.good] < costOf(site)[c.haul.good] && c.x === site.door.x && c.y === site.door.y) {
+        return finishBuild(s, c);
+      }
+      if (c.x === door.x && c.y === door.y) {
+        const g = c.haul.good;
+        const room = g === 'wood' ? Math.max(0, capacity(s, 'lumberjack') - s.stock.wood) : Math.max(0, capacity(s, 'miner') - s.stock.stone);
+        const drop = Math.min(c.haul.qty, room);
+        if (drop > 0) {
+          s.stock[g] += drop;
+          c.haul.qty -= drop;
+          if (s.treasury.coins >= 100) servicePay(s, c);
+        }
+        if (c.haul.qty <= 0) c.haul = null;
+      }
+      return;
+    }
+    if (c.node !== null) {
+      const n = s.nodes[c.node];
+      if (n && n.amount > 0 && (n.job === 'lumberjack' || n.job === 'miner')) {
+        const g: 'wood' | 'stone' = n.job === 'lumberjack' ? 'wood' : 'stone';
+        c.haul = { good: g, qty: 1 };
+        c.xp++;
+        s.produced[g]++;
+        if (--n.amount === 0 && n.job !== 'lumberjack') n.regrowAt = s.tick + 20 * DAY;
+      }
+      release(s, c);
+      return;
+    }
+    if (site && needed(s) && c.x === door.x && c.y === door.y) {
+      return finishBuild(s, c);
     }
     return;
   }

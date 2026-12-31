@@ -15,7 +15,7 @@ test('loading and continuing matches an unbroken run', () => {
 test('damaged and newer saves are refused', () => {
   const save = serialize(createSim(1));
   expect(() => deserialize(save.replace('Ada', 'Eda'))).toThrow('damaged');
-  expect(() => deserialize(save.replace('"version":15', '"version":16'))).toThrow('newer');
+  expect(() => deserialize(save.replace('"version":16', '"version":17'))).toThrow('newer');
   expect(() => deserialize('nonsense')).toThrow('not a save');
 });
 test('20 seeds run 30 days with no deaths and unemployment under 30%', () => {

@@ -104,7 +104,7 @@ test('v14 save migrates to v15 moving tools to marketStock and adding wool, clot
   state.citizens.forEach((c: Record<string, unknown>) => { delete c.clothesDays; });
   const raw = JSON.stringify(state);
   const v14 = JSON.stringify({ version: 14, checksum: hash(raw), state: raw });
-  expect(VERSION).toBe(15);
+  expect(VERSION).toBeGreaterThanOrEqual(15);
   const loaded = deserialize(v14);
   expect(loaded.marketStock.tools).toBe(5);
   expect(loaded.stock.tools).toBe(0);

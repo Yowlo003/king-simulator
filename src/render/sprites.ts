@@ -11,7 +11,7 @@ function make(w: number, h: number, paint: (r: (c: string, x: number, y: number,
 }
 const SHIRT: Record<string, string> = {
   farmer: '#d8b23c', fisherman: '#3f9fc4', lumberjack: '#2f8f4e', miner: '#8c8c99', quarrier: '#6d6a75', builder: '#e0762f',
-  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', hunter: '#7a4b2a', shepherd: '#c9a66b', tailor: '#9b3b6e', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
+  guard: '#b8382b', teacher: '#8a5cc0', merchant: '#d49a2a', crafter: '#a86b3a', forester: '#1e6b3a', mason: '#a5a8b0', hunter: '#7a4b2a', shepherd: '#c9a66b', tailor: '#9b3b6e', laborer: '#8b8459', forager: '#6ea35a', soldier: '#34495e', none: '#d9cdb0',
 };
 const person = (shirt: string, step: number) => make(10, 14, r => {
   r('#1d1712', 2, 0, 6, 7); r('#e8b88a', 3, 2, 4, 4); r('#1d1712', 4, 3, 1, 1); r('#1d1712', 6, 3, 1, 1);

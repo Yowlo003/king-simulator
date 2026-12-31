@@ -32,7 +32,7 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 
 ### Autonomous Simulation
 - **Utility AI citizens** with hunger, energy, health, happiness, relationships, skills, education, and traceable decision reasons.
-- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `quarrier`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forester`, `mason`, `hunter`, `shepherd`, `tailor`, `forager`, and `soldier` with population-scaled slots, nearest-node work selection, and **Job Decrees** (`0..+10` bonus slots for any job).
+- **Jobs & employment**: `farmer`, `fisherman`, `lumberjack`, `miner`, `quarrier`, `builder`, `guard`, `teacher`, `merchant`, `crafter`, `forester`, `mason`, `hunter`, `shepherd`, `tailor`, `laborer`, `forager`, and `soldier` with balanced hiring, population-scaled slots, nearest-node work selection, and **Job Decrees** (`0..+10` bonus slots for any job).
 - **Dynamic gathering, forestry, wildlife & livestock**: lumberjacks dynamically claim any reachable forest tree (no natural regrowth — `forester` workers replant slow-growing saplings), miners dynamically claim any reachable stone outcrop, ambient wildlife (`deer`, `rabbit`, `boar`) and `wolf` predators roam/flee/breed seasonally, `hunter` workers hunt wild prey from a `hunting_lodge`, `shepherd` workers tend `sheep` (wool + meat) and `cow` herds at a `sheep_farm` or `pasture`, and `tailor` workers turn wool into `clothes` sold into **Market Storage** alongside `tools` for citizens to buy.
 - **Autonomous construction & upgrades**: houses, warehouse, school, guardpost, market, workshop, well, granary, jail, barracks, `training_ground`, `forester_lodge`, `mason`, `hunting_lodge`, `pasture`, `sheep_farm`, `tailor_workshop`, placed `farm` (near fertile land), and placed `mine` (near stone, unlimited stone source). Connecting dirt roads boost walking speed by 30%, and key buildings upgrade to Lv.2.
 - **Conservation-safe economy**: coin and good conservation across wallets, market pricing, household pantries, wages, taxes, savings levy, building upkeep, and a treasury income/expense ledger.
@@ -46,7 +46,7 @@ Citizens find jobs, eat, sleep, form families, build homes and civic structures,
 - **Royal Council**: appoint or replace the Governor, Treasurer, and General with visible skill ranges, honesty, and flaws, plus treasurer `Audit`.
 - **Laws & decrees**: income tax, food tax, rationing, curfew, child schooling, theft penalties, housing/food decrees with priority and escrow budgets, plus **Job Decrees** (`0..+10` extra worker slots for any job).
 - **Map & controls**: interactive minimap, toast notifications, dismissible alerts, citizen/building/node inspection, procedural medieval music & SFX, and responsive mobile/touch layout.
-- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v15** with automatic migration from v1–v14 saves.
+- **Offline saves**: IndexedDB autosave slots, manual save/load, JSON file export/import, and save format **v16** with automatic migration from v1–v15 saves.
 
 ---
 

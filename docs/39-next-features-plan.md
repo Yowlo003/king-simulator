@@ -4,7 +4,7 @@ Follows the finished Milestones 1 to 11. Each build is released and tested on it
 
 ## Build 1: Foundation
 - [x] Clean up the layered code (removed unused `src/ui/court.ts` and `src/ui/side.ts`, expanded typed worker commands/handlers).
-- [x] Keep long-game and old-save tests passing (save version 15 migrates v1–v14 forward; note `m10.test.ts` should be re-run when tuning long-term growth).
+- [x] Keep long-game and old-save tests passing (save version 16 migrates v1–v15 forward; note `m10.test.ts` should be re-run when tuning long-term growth).
 - Done when: all tests pass, the game behaves the same, and earlier saves load.
 
 ## Build 2: Interface

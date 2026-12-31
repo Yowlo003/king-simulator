@@ -14,7 +14,7 @@ Where the game differs from the design documents. When they disagree, this file 
 - Laws & succession: food tax (0/5/10%), rationing, curfew, child schooling, theft penalty (lenient/normal/harsh); succession laws (`eldest`, `appointed`, `council`) and legitimacy.
 - Royal job decrees: in the **Government** tab under **Job Decrees**, the monarch can add or remove `+1` to `+10` extra worker slots for **any** of the 16 jobs (including raising the `soldier` recruitment target). Civilian decrees immediately call `hire(s)` (and release excess idle workers when lowered). Jobs that require a building stay disabled until that building is finished.
 - Jobs & employment:
-  - Added `merchant` (market, 2 slots), `crafter` (workshop toolmaker, 2 slots), `forester` (2 slots; +1/+2 at `forester_lodge`, replants stumps and plants new trees like Banished), `quarrier` (mine building, 2 slots; Lv.2: 3 slots), `mason` (`mason` building, 2 slots; Lv.2: 3 slots, speeds construction), `hunter` (`hunting_lodge`, 2 slots; Lv.2: 3 slots, hunts ambient wildlife and wolves for food), `shepherd` (`sheep_farm` / `pasture`, 2 base slots; +1/+2 at `sheep_farm`, tends sheep for meat & wool and cows for food), `tailor` (`tailor_workshop`, 2 slots; Lv.2: 3 slots, turns `2 wool` into `1 clothes` sold into Market storage), and `forager` (fallback wild food gatherer, 6 slots).
+  - Added `merchant` (market, 2 slots), `crafter` (workshop toolmaker, 2 slots), `forester` (2 slots; +1/+2 at `forester_lodge`, replants stumps and plants new trees like Banished), `quarrier` (mine building, 2 slots; Lv.2: 3 slots), `mason` (`mason` building, 2 slots; Lv.2: 3 slots, speeds construction), `hunter` (`hunting_lodge`, 2 slots; Lv.2: 3 slots, hunts ambient wildlife and wolves for food), `shepherd` (`sheep_farm` / `pasture`, 2 base slots; +1/+2 at `sheep_farm`, tends sheep for meat & wool and cows for food), `tailor` (`tailor_workshop`, 2 slots; Lv.2: 3 slots, turns `2 wool` into `1 clothes` sold into Market storage), `laborer` (4 base slots, `+1` per 10 citizens above 25; Banished-style general worker that hauls materials to construction sites, clears nearby trees/stone when stock is low, and serves as the backup pool promoted into empty specialist jobs or recruited before foragers), and `forager` (fallback wild food gatherer, 6 slots).
   - Higher base slots (`farmer` 6, `fisherman` 5, `lumberjack` 5, `miner` 4, `builder` 4, `guard` 2, `teacher` 1) plus balanced population scaling above 25 citizens (`farmer`: `+1` per `6`, `fisherman`/`lumberjack`/`builder`: `+1` per `12`, `miner`: `+1` per `15`).
   - Balanced `hire(s)`: fills empty jobs first, then lowest fill ratio across all professions (prioritizing food jobs only when food `< pop × 12`, keeping `forager` last as fallback, and boosting player-decreed jobs). Also gently rebalances surplus workers from over-capped jobs (such as `33/17` farmers in older saves) into empty or understaffed jobs.
   - Natural town movement: idle citizens stroll between all finished buildings instead of crowding a fixed patch beneath the warehouse door; citizens eat at home when their pantry has food (or at the market if built); guards patrol between town buildings, and trained soldiers patrol when army posture is `patrol` or `march`.
@@ -41,7 +41,7 @@ Where the game differs from the design documents. When they disagree, this file 
   - Craggy `site.miner` (24×24, drawn 40×40, dims when depleted) and baked `site.boulder` outcrops across ~50% of stone tiles.
   - Shoreline fishing spots spread across all water bodies (3-tile minimum spacing, up to 24 sites, backfill to 6 minimum), rendered in the adjacent water tile with a rounded ripple/bobber sprite, plus sunlit water glints.
   - Seamless staggered raindrop overlay and procedural medieval lute music plus decree, crime, and battle SFX.
-- Save version is **15** (migrates v1–v14 saves forward, including `crafter`/`forester`/`quarrier`/`mason`/`forager`/`hunter`/`shepherd`/`tailor` firms, citizen `training`/`clothesDays`, `animals`, `animalNextId`, `jobDecrees`, `marketStock`, `wool`, and `clothes`).
+- Save version is **16** (migrates v1–v15 saves forward, including `crafter`/`forester`/`quarrier`/`mason`/`forager`/`hunter`/`shepherd`/`tailor`/`laborer` firms, citizen `training`/`clothesDays`, `animals`, `animalNextId`, `jobDecrees`, `marketStock`, `wool`, and `clothes`).
 - Dead legacy UI modules (`src/ui/court.ts`, `src/ui/side.ts`) were removed.
 
 ## Simplified or missing
@@ -104,6 +104,7 @@ Put a file at the path to replace the built-in art or sound.
 | `citizen.hunter` | `public/assets/citizen/citizen_hunter.png` |
 | `citizen.shepherd` | `public/assets/citizen/citizen_shepherd.png` |
 | `citizen.tailor` | `public/assets/citizen/citizen_tailor.png` |
+| `citizen.laborer` | `public/assets/citizen/citizen_laborer.png` |
 | `citizen.soldier` | `public/assets/citizen/citizen_soldier.png` |
 | `citizen.none` | `public/assets/citizen/citizen_none.png` |
 | `animal.deer` | `public/assets/animal/animal_deer.png` |

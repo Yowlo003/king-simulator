@@ -68,7 +68,9 @@ function think(s: Sim, c: Citizen, pathStats: { expansions: number }) {
   const forage = !eat && c.hunger < 300 && s.stock.food === 0 ? lack(c.hunger) : 0;
   const sleep = (night(s.tick) && c.energy < 800) || c.energy < 250 ? lack(c.energy) + (night(s.tick) ? 250 : 0) : 0;
   const full = !c.job || s.stock[JOBS[c.job].good] >= capacity(s, c.job);
-  const able = c.job === 'builder' ? hasBuildWork(s) : !full;
+  const able = c.job === 'builder' ? hasBuildWork(s)
+    : c.job === 'laborer' ? (hasBuildWork(s) || s.stock.wood < 40 || s.stock.stone < 20)
+    : !full;
   const jailed = !!c.jailedUntil && Math.floor(s.tick / DAY) < c.jailedUntil;
   const striking = !jailed && !!c.job && onStrike(s, c);
   const work = !jailed && !striking && (c.carry > 0 || c.haul || (able && c.age >= 16 && shift(s.tick) && c.energy > 150)) ? 450 : 0;

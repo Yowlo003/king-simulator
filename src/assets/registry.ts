@@ -8,7 +8,7 @@ const shape = (id: string): AssetDef => ({
 const sound = (id: string): AssetDef => ({ ...shape(id), path: `${base}assets/audio/${id.replace(/\./g, '_')}.ogg` });
 export const registry: AssetDef[] = [
   ...['sfx.ui.click', 'sfx.ui.alert', 'sfx.building.complete', 'sfx.ui.decree', 'sfx.crime', 'sfx.battle', 'ambience.birds', 'music.peace'].map(sound),
-  ...['farmer', 'fisherman', 'lumberjack', 'miner', 'quarrier', 'builder', 'guard', 'teacher', 'merchant', 'crafter', 'forester', 'mason', 'hunter', 'shepherd', 'tailor', 'forager', 'soldier', 'none'].map(j => shape(`citizen.${j}`)),
+  ...['farmer', 'fisherman', 'lumberjack', 'miner', 'quarrier', 'builder', 'guard', 'teacher', 'merchant', 'crafter', 'forester', 'mason', 'hunter', 'shepherd', 'tailor', 'laborer', 'forager', 'soldier', 'none'].map(j => shape(`citizen.${j}`)),
   ...['house', 'warehouse', 'school', 'guardpost', 'market', 'workshop', 'well', 'granary', 'jail', 'barracks', 'training_ground', 'forester_lodge', 'hunting_lodge', 'pasture', 'sheep_farm', 'tailor_workshop', 'mason', 'farm', 'mine'].map(b => shape(`building.${b}`)),
   ...['deer', 'rabbit', 'boar', 'wolf', 'sheep', 'cow'].map(a => shape(`animal.${a}`)),
   ...['construction.foundation', 'construction.frame',
