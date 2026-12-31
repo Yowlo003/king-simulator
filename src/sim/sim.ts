@@ -44,6 +44,24 @@ export function createSim(seed: number, population = 25, mode: GameMode = 'kingd
 export type Sim = ReturnType<typeof createSim>;
 const night = (tick: number) => { const t = (tick + 360) % DAY; return t >= 1260 || t < 360; };
 
+function idleTarget(s: Sim, c: Citizen): Pos {
+  const hub = s.buildings[0].door;
+  const hubRegion = s.grid.region[hub.y * SIZE + hub.x];
+  const finished = s.buildings.filter(b => !b.site);
+  const pick = finished[(c.id * 13 + Math.floor(s.tick / 90)) % finished.length] ?? s.buildings[0];
+  const base = pick.door;
+  // Walk to a nearby walkable tile around the chosen building so the whole town feels alive.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const dx = ((c.id * 7 + Math.floor(s.tick / 30) + attempt * 3) % 7) - 3;
+    const dy = ((c.id * 5 + Math.floor(s.tick / 30) + attempt * 5) % 7) - 3;
+    const x = base.x + dx, y = base.y + dy;
+    if (x < 1 || y < 1 || x >= SIZE - 1 || y >= SIZE - 1) continue;
+    const k = y * SIZE + x;
+    if (s.grid.cost[k] > 0 && s.grid.region[k] === hubRegion) return { x, y };
+  }
+  return base;
+}
+
 function think(s: Sim, c: Citizen, pathStats: { expansions: number }) {
   const lack = (v: number) => ((1000 - v) ** 2 / 1000) | 0;
   const eat = c.hunger < 600 && canEat(s, c) ? lack(c.hunger) : 0;
@@ -59,18 +77,23 @@ function think(s: Sim, c: Citizen, pathStats: { expansions: number }) {
   release(s, c);
   const hub = s.buildings[0].door;
   let target: Pos = hub;
+  if (goal === 'EAT') {
+    const home = c.home !== null ? s.buildings[c.home] : null;
+    const market = s.buildings.find(b => !b.site && b.type === 'market');
+    target = home && (s.pantries?.[c.home!] ?? 0) > 0 ? home.door : market?.door ?? hub;
+  }
   if (goal === 'SLEEP') target = c.home === null ? c : s.buildings[c.home].door;
   if (goal === 'FORAGE') {
     const f = s.nodes.find(n => n.job === 'lumberjack' || n.job === 'farmer');
     target = f ? { x: f.x, y: f.y } : hub;
   }
-  if (goal === 'IDLE') target = { x: hub.x + ((c.id * 7 + s.tick) % 9) - 4, y: hub.y + 1 + ((c.id * 3 + s.tick) % 5) };
+  if (goal === 'IDLE') target = idleTarget(s, c);
   let labor = 0, why = '';
   if (goal === 'WORK') ({ target, ticks: labor, why } = planWork(s, c));
   const path = findPath(s.grid, c, target, pathStats);
   c.goal = goal;
   c.path = path ?? [];
-  c.busy = goal === 'EAT' ? 20 : goal === 'FORAGE' ? 120 : goal === 'IDLE' ? 30 : labor;
+  c.busy = goal === 'EAT' ? 20 : goal === 'FORAGE' ? 120 : goal === 'IDLE' ? 60 : labor;
   c.reason = goal === 'WORK' ? why
     : goal === 'EAT' ? 'Going to eat because they are hungry'
     : goal === 'FORAGE' ? 'Foraging for food in the wild'

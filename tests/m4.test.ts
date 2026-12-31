@@ -13,7 +13,9 @@ test('everyone gets a home and houses never overlap', () => {
 test('a project without materials waits, and cancelling returns them', () => {
   const s = createSim(1);
   step(s);
-  s.stock.wood = 0; s.nodes = s.nodes.filter(n => n.job !== 'lumberjack');
+  s.stock.wood = 0;
+  s.nodes = s.nodes.filter(n => n.job !== 'lumberjack');
+  for (let i = 0; i < s.map.length; i++) if (s.map[i] === 2) s.map[i] = 0;
   for (let i = 0; i < 2 * 1440; i++) step(s);
   expect(s.buildings.find(b => b.site)?.site!.done).toBe(0);
   const site = s.buildings.find(b => b.site)!.site!, stone = s.stock.stone + site.stone;

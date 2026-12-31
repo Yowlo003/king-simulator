@@ -107,9 +107,9 @@ export const missingBuildingFor = (s: Sim, j: Job): string | undefined => {
 export const baseSlots = (s: Sim, j: Job) => {
   if (missingBuildingFor(s, j)) return 0;
   const extra = Math.max(0, s.citizens.filter(c => c.alive).length - 25);
-  const scale = j === 'farmer' ? Math.floor(extra / 2)
-    : j === 'fisherman' || j === 'lumberjack' || j === 'builder' ? Math.floor(extra / 10)
-    : j === 'miner' ? Math.floor(extra / 12)
+  const scale = j === 'farmer' ? Math.floor(extra / 6)
+    : j === 'fisherman' || j === 'lumberjack' || j === 'builder' ? Math.floor(extra / 12)
+    : j === 'miner' ? Math.floor(extra / 15)
     : 0;
   const farmB = s.buildings.find(b => !b.site && b.type === 'farm');
   const mineB = s.buildings.find(b => !b.site && b.type === 'mine');
@@ -143,14 +143,67 @@ export const capacity = (s: Sim, job: Job) => {
   }
   return JOBS[job].cap;
 };
-/** Fills open slots, food jobs first. */
+/** Picks the open job that needs workers most (food first when low, then empty/lowest fill ratio, forager last). */
+function pickOpenJob(s: Sim, counts: Record<Job, number>): Job | undefined {
+  const living = s.citizens.filter(c => c.alive).length;
+  const foodLow = s.stock.food < living * 12;
+  const open = (Object.keys(JOBS) as Job[]).filter(j => j !== 'soldier' && counts[j] < slots(s, j));
+  if (!open.length) return undefined;
+  const score = (j: Job) => {
+    if (foodLow && (j === 'farmer' || j === 'fisherman')) return -10 + counts[j] / Math.max(1, slots(s, j));
+    if (j === 'forager') return 10;
+    const cap = slots(s, j);
+    const decreed = (s.jobDecrees?.[j] ?? 0) > 0;
+    // Empty jobs always get filled first so no building or profession sits abandoned.
+    if (counts[j] === 0) return decreed ? -5 : -2;
+    const ratio = counts[j] / Math.max(1, cap);
+    return decreed ? ratio - 1 : ratio;
+  };
+  return open.sort((a, b) => score(a) - score(b))[0];
+}
+
+/** Fills open slots proportionally across all jobs instead of dumping everyone into farmer. */
 export function hire(s: Sim) {
+  const counts = Object.fromEntries((Object.keys(JOBS) as Job[]).map(j => [j, 0])) as Record<Job, number>;
+  let living = 0;
+  for (const c of s.citizens) {
+    if (!c.alive) continue;
+    living++;
+    if (c.job) counts[c.job]++;
+  }
   for (const c of s.citizens) {
     if (!c.alive || c.job || c.age < 16) continue;
-    const job = (Object.keys(JOBS) as Job[]).find(j =>
-      s.citizens.filter(o => o.alive && o.job === j).length < slots(s, j));
-    if (job) c.job = job;
+    const job = pickOpenJob(s, counts);
+    if (!job) break;
+    c.job = job;
+    counts[job]++;
   }
+  // Rebalance surplus workers (e.g. old saves with 33/17 farmers or foragers) into empty/needed jobs.
+  if (s.stock.food < living * 12) return;
+  const needed = (Object.keys(JOBS) as Job[]).filter(j => j !== 'soldier' && j !== 'forager' && counts[j] < slots(s, j));
+  if (!needed.length) return;
+  const target = pickOpenJob(s, counts);
+  if (!target || target === 'forager') return;
+  // First pull from jobs over their current slot cap (or foragers), then from well-staffed farmers if target is empty.
+  const donorJob = (Object.keys(JOBS) as Job[])
+    .filter(j => j !== 'soldier' && j !== target && (
+      (j === 'forager' && counts[j] > 0)
+      || counts[j] > slots(s, j)
+      || (counts[target] === 0 && j === 'farmer' && counts[j] > 6 && s.stock.food >= living * 16)
+      || (counts[target] === 0 && counts[j] >= 4 && counts[j] / Math.max(1, slots(s, j)) >= 0.8)
+    ))
+    .sort((a, b) => {
+      if (a === 'forager') return -1;
+      if (b === 'forager') return 1;
+      return (counts[b] - slots(s, b)) - (counts[a] - slots(s, a)) || counts[b] - counts[a];
+    })[0];
+  if (!donorJob) return;
+  const worker = s.citizens.find(c => c.alive && c.age >= 16 && c.job === donorJob && !c.carry && !c.haul);
+  if (!worker) return;
+  release(s, worker);
+  worker.job = target;
+  worker.goal = null;
+  worker.path = [];
 }
 export function release(s: Sim, c: Citizen) {
   if (!c.alive && c.haul) { s.stock[c.haul.good] += c.haul.qty; c.haul = null; }
@@ -354,12 +407,19 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
   const at = post(s, c.job);
   if (at) {
     const tr = c.training ?? 0;
+    const finished = s.buildings.filter(b => !b.site);
+    const patrolSpot = finished[(c.id * 11 + Math.floor(s.tick / 120)) % finished.length]?.door ?? at.door;
+    if (c.job === 'guard') {
+      return { target: patrolSpot, ticks: 45, why: 'Patrolling the town' };
+    }
+    if (c.job === 'soldier' && tr >= 100 && (s.armyPosture === 'patrol' || s.armyPosture === 'march')) {
+      return { target: patrolSpot, ticks: 45, why: 'Trained soldier on patrol' };
+    }
     const why = c.job === 'soldier'
       ? (tr >= 100 ? 'Trained soldier on duty'
         : at.type === 'training_ground' ? `Training at the training ground (${tr}%)`
         : at.type === 'barracks' ? `Drilling at the barracks (${tr}%)`
         : `Basic drilling near warehouse (${tr}%)`)
-      : c.job === 'guard' ? 'Keeping watch'
       : c.job === 'merchant' ? 'Running the market stalls'
       : c.job === 'mason' ? 'Cutting stone blocks for builders'
       : 'Teaching the children';
@@ -397,10 +457,15 @@ export function planWork(s: Sim, c: Citizen): { target: Pos; ticks: number; why:
     }
     i = claimStoneRock(s, c);
   }
-  if (i < 0) return {
-    target: store, ticks: 5,
-    why: c.carry ? `Delivering ${def.good} to the warehouse` : !spare ? `${def.good[0].toUpperCase()}${def.good.slice(1)} storage is full` : 'No free work site',
-  };
+  if (i < 0) {
+    if (c.carry) return { target: store, ticks: 5, why: `Delivering ${def.good} to the warehouse` };
+    const finished = s.buildings.filter(b => !b.site);
+    const roam = finished[(c.id * 9 + Math.floor(s.tick / 120)) % finished.length]?.door ?? store;
+    return {
+      target: roam, ticks: 30,
+      why: !spare ? `${def.good[0].toUpperCase()}${def.good.slice(1)} storage is full` : 'No free work site',
+    };
+  }
   s.nodes[i].holder = c.id; c.node = i;
   const toolNote = c.toolDays ? ' (with tool)' : '';
   return { target: s.nodes[i], ticks: workTicks(s, c, def.ticks), why: `Working to gather ${def.good}${toolNote}` };

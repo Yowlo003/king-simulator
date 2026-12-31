@@ -6,7 +6,7 @@ import { deal, setArmy, setPosture, stageInfo, muster } from '../src/sim/realm';
 import { prepareDisaster } from '../src/sim/society';
 import { upgradeBuilding } from '../src/sim/build';
 import { pantryTotal } from '../src/sim/economy';
-import { finishWork, planWork, slots } from '../src/sim/jobs';
+import { finishWork, hire, planWork, slots } from '../src/sim/jobs';
 import { serialize, deserialize, VERSION } from '../src/sim/save';
 
 const totalCoins = (s: ReturnType<typeof createSim>) =>
@@ -311,4 +311,88 @@ test('royal job decrees adjust extra worker slots for all jobs including soldier
   const v13 = JSON.stringify({ version: 13, checksum: h >>> 0, state: text });
   expect(VERSION).toBeGreaterThanOrEqual(14);
   expect(deserialize(v13).jobDecrees).toEqual({});
+});
+
+test('hire balances workers across all jobs instead of dumping everyone into farmer', () => {
+  const s = createSim(1, 75);
+  const hub = s.buildings[0];
+  s.buildings.push(
+    { type: 'farm', x: hub.x + 6, y: hub.y, w: 3, h: 3, door: { x: hub.x + 7, y: hub.y + 3 }, level: 1 },
+    { type: 'forester_lodge', x: hub.x + 11, y: hub.y, w: 3, h: 3, door: { x: hub.x + 12, y: hub.y + 3 }, level: 1 },
+    { type: 'sheep_farm', x: hub.x + 16, y: hub.y, w: 3, h: 3, door: { x: hub.x + 17, y: hub.y + 3 }, level: 1 },
+    { type: 'tailor_workshop', x: hub.x + 21, y: hub.y, w: 3, h: 3, door: { x: hub.x + 22, y: hub.y + 3 }, level: 1 },
+    { type: 'guardpost', x: hub.x + 26, y: hub.y, w: 3, h: 3, door: { x: hub.x + 27, y: hub.y + 3 }, level: 1 },
+    { type: 'school', x: hub.x + 31, y: hub.y, w: 3, h: 3, door: { x: hub.x + 32, y: hub.y + 3 }, level: 1 },
+  );
+  // Simulate the reported Year-101 state: abundant food, 0 wood, 33 farmers, 0 in other jobs.
+  s.stock.food = 2500;
+  s.stock.wood = 0;
+  s.citizens.forEach((c, i) => {
+    c.alive = true; c.age = 25; c.carry = 0; c.haul = null;
+    c.job = i < 33 ? 'farmer' : null;
+  });
+  // Farmer scaling should stay reasonable (not 34+ out of 75).
+  expect(slots(s, 'farmer')).toBeLessThanOrEqual(20);
+  // Running hire repeatedly should fill every empty building & non-forager job to capacity.
+  for (let i = 0; i < 40; i++) hire(s);
+  const count = (j: string) => s.citizens.filter(c => c.alive && c.job === j).length;
+  expect(count('lumberjack')).toBe(slots(s, 'lumberjack'));
+  expect(count('forester')).toBe(slots(s, 'forester'));
+  expect(count('shepherd')).toBe(slots(s, 'shepherd'));
+  expect(count('tailor')).toBe(slots(s, 'tailor'));
+  expect(count('guard')).toBe(slots(s, 'guard'));
+  expect(count('teacher')).toBe(slots(s, 'teacher'));
+  // Farmer count only dropped to fill remaining open non-forager slots (never dumped into unemployed).
+  expect(count('farmer')).toBeLessThan(33);
+
+  // When a kingdom has fewer adults than total slots and too many farmers (33/17), excess farmers rebalance directly.
+  const s2 = createSim(1, 50);
+  const hub2 = s2.buildings[0];
+  s2.buildings.push(
+    { type: 'forester_lodge', x: hub2.x + 11, y: hub2.y, w: 3, h: 3, door: { x: hub2.x + 12, y: hub2.y + 3 }, level: 1 },
+    { type: 'tailor_workshop', x: hub2.x + 21, y: hub2.y, w: 3, h: 3, door: { x: hub2.x + 22, y: hub2.y + 3 }, level: 1 },
+    { type: 'guardpost', x: hub2.x + 26, y: hub2.y, w: 3, h: 3, door: { x: hub2.x + 27, y: hub2.y + 3 }, level: 1 },
+    { type: 'school', x: hub2.x + 31, y: hub2.y, w: 3, h: 3, door: { x: hub2.x + 32, y: hub2.y + 3 }, level: 1 },
+  );
+  s2.stock.food = 2500;
+  s2.citizens.forEach((c, i) => {
+    c.alive = true; c.age = 25; c.carry = 0; c.haul = null;
+    c.job = i < 33 ? 'farmer' : null;
+  });
+  for (let i = 0; i < 40; i++) hire(s2);
+  const c2 = (j: string) => s2.citizens.filter(c => c.alive && c.job === j).length;
+  expect(c2('farmer')).toBeLessThan(33);
+  expect(c2('lumberjack')).toBe(slots(s2, 'lumberjack'));
+  expect(c2('forester')).toBe(slots(s2, 'forester'));
+  expect(c2('tailor')).toBe(slots(s2, 'tailor'));
+  expect(c2('guard')).toBe(slots(s2, 'guard'));
+  expect(c2('teacher')).toBe(slots(s2, 'teacher'));
+});
+
+test('idle citizens roam across town buildings and guards patrol instead of camping one door', () => {
+  const s = createSim(2, 30);
+  const hub = s.buildings[0].door;
+  s.buildings.push(
+    { type: 'guardpost', x: hub.x + 10, y: hub.y + 4, w: 3, h: 3, door: { x: hub.x + 11, y: hub.y + 7 }, level: 1 },
+    { type: 'market', x: hub.x - 10, y: hub.y + 4, w: 3, h: 3, door: { x: hub.x - 9, y: hub.y + 7 }, level: 1 },
+  );
+  // Check guard patrols to multiple buildings over time.
+  const g = s.citizens[0];
+  g.job = 'guard';
+  const seen = new Set<string>();
+  for (let t = 0; t < 6; t++) {
+    s.tick = 1440 + 400 + t * 120;
+    const p = planWork(s, g);
+    expect(p.why).toBe('Patrolling the town');
+    seen.add(`${p.target.x},${p.target.y}`);
+  }
+  expect(seen.size).toBeGreaterThan(1);
+
+  // Check idle citizens spread far beyond the old 9x5 warehouse door patch.
+  const idlePos = new Set<string>();
+  s.citizens.forEach(c => { c.goal = null; c.energy = 900; c.hunger = 900; c.job = null; });
+  s.tick = 1440 + 1100; // off-shift evening
+  for (let i = 0; i < 60; i++) step(s);
+  s.citizens.forEach(c => idlePos.add(`${Math.round(c.x / 3)},${Math.round(c.y / 3)}`));
+  expect(idlePos.size).toBeGreaterThan(3);
 });
